@@ -1,13 +1,12 @@
 @import "tailwindcss";
 
-/* Vise identity manual 2.0. The first nine colours and the three families are the brand kit's
-   tokens (Vise-Brand-Kit/implementation/vise-tokens.css); the rest are steps derived from them. */
 @theme {
   --color-aubergine: #2f203a;
   --color-iris: #9577b8;
   --color-oat: #f5efe5;
   --color-canvas: #0a0b0d;
   --color-surface: #14161a;
+  --color-raised: #1b1e24;
   --color-line: #262a32;
   --color-tick: #8995a6;
   --color-clamped: #ffb547;
@@ -16,21 +15,23 @@
   /* Paper: text and rules tinted from Aubergine */
   --color-ink-2: #5a4d63;
   --color-rule: #cdc5cb;
-  /* The Aubergine band: its hover step, its rule and its secondary text */
+  /* The Aubergine band */
   --color-aubergine-2: #45325a;
   --color-aubergine-rule: #4b3a57;
   --color-aubergine-ink: #cfc3d6;
-  /* Terminal: text steps tinted from Oat */
+  /* Dark text steps */
   --color-oat-2: #b5afa6;
   --color-oat-3: #8d8880;
-  --color-raised: #1b1e24;
   --color-danger: #f0705a;
 
   --font-display: var(--font-tinos), "Liberation Serif", Georgia, serif;
   --font-sans: var(--font-roboto), Roboto, Arial, sans-serif;
   --font-mono: var(--font-cousine), "Liberation Mono", Consolas, monospace;
+  --font-terminal-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-terminal-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @layer base {
@@ -61,7 +62,6 @@
   input {
     caret-color: currentColor;
   }
-  /* Number inputs read as plain fields: the stepper arrows belong to no design. */
   input[type="number"] {
     appearance: textfield;
   }
@@ -71,12 +71,46 @@
     margin: 0;
   }
 
-  /* The terminal is dark edge to edge, overscroll included. */
+  /* Terminal-scoped palette & typography so the landing page (/) stays untouched */
   html:has([data-surface="terminal"]) {
-    background: var(--color-canvas);
+    background: #08090d;
   }
 
-  /* Dark surfaces: the terminal, and the canvas and Aubergine bands on the landing page. */
+  [data-surface="terminal"] {
+    --color-canvas: #08090d;
+    --color-surface: #11131a;
+    --color-raised: #181b25;
+    --color-line: #242836;
+    --color-oat: #f4f2ee;
+    --color-oat-2: #adb5c6;
+    --color-oat-3: #768096;
+    --color-itm: #34d399;
+    --color-clamped: #fbbf24;
+    --color-danger: #f87171;
+
+    font-family: var(--font-terminal-sans);
+    background-color: var(--color-canvas);
+    background-image:
+      radial-gradient(ellipse 60% 38% at 18% -6%, rgba(149, 119, 184, 0.11), transparent 70%),
+      radial-gradient(ellipse 45% 32% at 85% -8%, rgba(52, 211, 153, 0.06), transparent 70%);
+    background-attachment: fixed;
+  }
+
+  [data-surface="terminal"] .num {
+    font-family: var(--font-terminal-mono);
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: -0.02em;
+  }
+
+  [data-surface="terminal"] .label {
+    font-family: var(--font-terminal-sans);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
   .on-dark {
     color: var(--color-oat);
     color-scheme: dark;
@@ -84,16 +118,15 @@
   }
   .on-dark ::selection,
   .on-dark::selection {
-    background: var(--color-oat);
-    color: var(--color-canvas);
+    background: var(--color-iris);
+    color: #ffffff;
   }
   .on-dark :focus-visible {
-    outline-color: var(--color-oat);
+    outline-color: var(--color-iris);
   }
 }
 
 @layer components {
-  /* Display serif: the first thing a reader sees. */
   .display {
     font-family: var(--font-display);
     font-weight: 400;
@@ -101,7 +134,6 @@
     line-height: 0.98;
     text-wrap: balance;
   }
-  /* Mono uppercase label, as in the manual's running heads. */
   .label {
     font-family: var(--font-mono);
     font-size: 0.6875rem;
@@ -109,16 +141,57 @@
     letter-spacing: 0.09em;
     text-transform: uppercase;
   }
-  /* Amounts: tabular lining numerals, units beside them. */
   .num {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums lining-nums;
     letter-spacing: -0.01em;
   }
+  .t-card {
+    background: var(--color-surface);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    border-radius: 1rem;
+    box-shadow:
+      0 1px 0 0 rgba(255, 255, 255, 0.04) inset,
+      0 20px 40px -24px rgba(0, 0, 0, 0.75);
+  }
+
+  /* Custom refined range slider for the P&L Simulator */
+  .vise-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 5px;
+    width: 100%;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.09);
+    outline: none;
+    cursor: pointer;
+  }
+  .vise-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 9999px;
+    background: #f4f2ee;
+    border: 2px solid #11131a;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.6);
+    transition: transform 150ms ease, background-color 150ms ease;
+  }
+  .vise-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.12);
+    background: #ffffff;
+  }
+  .vise-slider::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 9999px;
+    background: #f4f2ee;
+    border: 2px solid #11131a;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.6);
+    transition: transform 150ms ease, background-color 150ms ease;
+  }
 }
 
-/* The symbol's one authored move: the band starts inside the circle and slides out along its own
-   15 degree axis. Only `from` is given, so it lands wherever the current state puts the band. */
 @keyframes vise-band-out {
   from {
     transform: translate(-62px, 16.6px);
