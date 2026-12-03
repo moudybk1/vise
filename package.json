@@ -1,0 +1,33 @@
+{
+  "name": "vise",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @vise-protocol/web",
+    "build": "npm run build -w @vise-protocol/web",
+    "start": "npm run start -w @vise-protocol/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "abi": "node packages/sdk/scripts/sync-abi.mjs",
+    "mcp": "node packages/mcp-server/src/index.ts",
+    "mcp:http": "node packages/mcp-server/src/index.ts --http",
+    "agent": "node apps/agent/src/hedger.ts",
+    "keeper": "node apps/agent/src/keeper.ts",
+    "ens:records": "node apps/agent/src/ens-records.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.0"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
+  }
+}

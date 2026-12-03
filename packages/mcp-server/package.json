@@ -1,0 +1,24 @@
+{
+  "name": "@vise-protocol/mcp-server",
+  "version": "1.0.0",
+  "description": "Model Context Protocol server enabling autonomous agents to discover, quote, purchase, and monitor Vise 0DTE options backed by idle Uniswap v4 liquidity.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "vise-mcp": "./src/index.ts"
+  },
+  "exports": {
+    ".": "./src/server.ts"
+  },
+  "scripts": {
+    "start": "node src/index.ts",
+    "start:http": "node src/index.ts --http",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@vise-protocol/sdk": "*",
+    "zod": "^4.6.7"
+  }
+}

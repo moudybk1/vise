@@ -1,0 +1,18 @@
+:root {
+  --vise-aubergine: #2F203A;
+  --vise-iris: #9577B8;
+  --vise-oat: #F5EFE5;
+  --vise-canvas: #0A0B0D;
+  --vise-surface: #14161A;
+  --vise-border: #262A32;
+  --vise-tick-active: #8995A6;
+  --vise-tick-clamped: #FFB547;
+  --vise-settlement-itm: #45C398;
+  --vise-font-display: "Liberation Serif", Georgia, serif;
+  --vise-font-sans: Roboto, Arial, sans-serif;
+  --vise-font-mono: "Liberation Mono", Consolas, monospace;
+}
+.vise-numeric {
+  font-family: var(--vise-font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+}

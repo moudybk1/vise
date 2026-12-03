@@ -1,0 +1,23 @@
+node_modules/
+.next/
+out/
+.env
+.env.local
+.DS_Store
+*.zip
+*.tsbuildinfo
+next-env.d.ts
+
+# Foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+contracts/deployments/31337.*
+
+# Impeccable: local review captures and detector cache
+.impeccable/hook.cache.json
+apps/web/.impeccable/hook.cache.json
+apps/web/.impeccable/review/
+
+# Local agent tooling
+.claude/

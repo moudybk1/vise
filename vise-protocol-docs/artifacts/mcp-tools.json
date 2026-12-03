@@ -1,0 +1,117 @@
+{
+  "server": {
+    "name": "@vise-protocol/mcp-server",
+    "version": "1.0.0",
+    "description": "Model Context Protocol server enabling autonomous agents to discover, quote, purchase, and monitor Vise 0DTE options backed by idle Uniswap v4 liquidity."
+  },
+  "tools": [
+    {
+      "name": "vise_discover_hedges",
+      "description": "Resolves *.pools.vise.eth via ENSv2 and returns ranked available out-of-range 0DTE Call or Put liquidity slots matching target moneyness and minimum notional.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pair": {
+            "type": "string",
+            "description": "Trading pair slug matching pool subname, e.g. 'eth-usdc' or 'wbtc-usdc'."
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "CALL",
+              "PUT"
+            ],
+            "description": "CALL for upside protection / upside capture; PUT for downside tail-risk hedging."
+          },
+          "maxOtmPercent": {
+            "type": "number",
+            "default": 5.0,
+            "description": "Maximum distance out-of-the-money in percent relative to current spot price."
+          },
+          "minNotionalUsd": {
+            "type": "number",
+            "default": 100.0,
+            "description": "Minimum collateral notional value in USD."
+          }
+        },
+        "required": [
+          "pair",
+          "direction"
+        ]
+      }
+    },
+    {
+      "name": "vise_quote_option",
+      "description": "Calls ViseHook.quotePremium() onchain, verifies buyer's ENSIP-26 maxPremiumUsd cap, and checks ENSIP-31 settlement preference.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "slotId": {
+            "type": "integer",
+            "description": "Target available ViseHook liquidity slotId."
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "minimum": 120,
+            "maximum": 86400,
+            "description": "0DTE option tenor in seconds (120s-86400s on testnet; 1800s-86400s on mainnet)."
+          },
+          "buyerEns": {
+            "type": "string",
+            "description": "Buyer agent ENSv2 subname, e.g. 'macro-01.agents.vise.eth'."
+          }
+        },
+        "required": [
+          "slotId",
+          "durationSeconds",
+          "buyerEns"
+        ]
+      }
+    },
+    {
+      "name": "vise_build_buy_tx",
+      "description": "Validates ENSIP-26 spending limits and ENSIP-28 wallet consent, returning unsigned slippage-guarded calldata for ViseHook.buyOption().",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "slotId": {
+            "type": "integer"
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "minimum": 120,
+            "maximum": 86400
+          },
+          "maxPremiumQuote": {
+            "type": "string",
+            "description": "Maximum willing premium in smallest unit of quoteCurrency (e.g. 6-decimal USDC)."
+          },
+          "buyerEns": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slotId",
+          "durationSeconds",
+          "maxPremiumQuote",
+          "buyerEns"
+        ]
+      }
+    },
+    {
+      "name": "vise_check_settlement",
+      "description": "Inspects an active or settled option position, live internal TWAP vs. strike tick, unrealized intrinsic payoff, and permissionless settlement readiness.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "optionId": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "optionId"
+        ]
+      }
+    }
+  ]
+}

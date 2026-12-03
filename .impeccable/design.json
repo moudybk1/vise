@@ -1,0 +1,337 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T00:00:00Z",
+  "title": "Design System: Vise",
+  "extensions": {
+    "colorMeta": {
+      "aubergine": {
+        "role": "primary",
+        "displayName": "Aubergine",
+        "canonical": "#2f203a",
+        "tonalRamp": [
+          "#2f203a",
+          "#45325a",
+          "#4b3a57",
+          "#5a4d63",
+          "#cdc5cb"
+        ]
+      },
+      "oat": {
+        "role": "primary",
+        "displayName": "Oat",
+        "canonical": "#f5efe5",
+        "tonalRamp": [
+          "#8d8880",
+          "#b5afa6",
+          "#f5efe5"
+        ]
+      },
+      "iris": {
+        "role": "secondary",
+        "displayName": "Iris",
+        "canonical": "#9577b8"
+      },
+      "tick": {
+        "role": "tertiary",
+        "displayName": "Slate",
+        "canonical": "#8995a6"
+      },
+      "clamped": {
+        "role": "tertiary",
+        "displayName": "Amber",
+        "canonical": "#ffb547"
+      },
+      "itm": {
+        "role": "tertiary",
+        "displayName": "Emerald",
+        "canonical": "#45c398"
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Danger",
+        "canonical": "#f0705a"
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Canvas",
+        "canonical": "#0a0b0d",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#14161a",
+          "#1b1e24",
+          "#262a32"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#14161a"
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#1b1e24"
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#262a32"
+      },
+      "oat-2": {
+        "role": "neutral",
+        "displayName": "Oat 2",
+        "canonical": "#b5afa6"
+      },
+      "oat-3": {
+        "role": "neutral",
+        "displayName": "Oat 3",
+        "canonical": "#8d8880"
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "#5a4d63"
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#cdc5cb"
+      },
+      "aubergine-2": {
+        "role": "neutral",
+        "displayName": "Aubergine 2",
+        "canonical": "#45325a"
+      },
+      "aubergine-rule": {
+        "role": "neutral",
+        "displayName": "Aubergine rule",
+        "canonical": "#4b3a57"
+      },
+      "aubergine-ink": {
+        "role": "neutral",
+        "displayName": "Aubergine ink",
+        "canonical": "#cfc3d6"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The landing page headline only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings on paper and in the dark bands."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The sentence that changes with each lifecycle stage."
+      },
+      "title-terminal": {
+        "displayName": "Terminal title",
+        "purpose": "The pair name and full-page terminal states."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "The one sentence under the display line."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Section introductions on the landing page."
+      },
+      "body-terminal": {
+        "displayName": "Terminal body",
+        "purpose": "Controls, tables and notes in the terminal."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Mono uppercase: section headings in the terminal, table headers, ledger terms, nav, status lines."
+      },
+      "amount": {
+        "displayName": "Amount",
+        "purpose": "Every number, address, name and key, with tabular lining numerals."
+      },
+      "amount-lead": {
+        "displayName": "Leading amount",
+        "purpose": "The upfront premium and the expiry countdown."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The one easing for authored motion."
+      },
+      {
+        "name": "band-enter",
+        "value": "vise-band-out 700ms cubic-bezier(0.16, 1, 0.3, 1) 450ms backwards; from translate(-62px, 16.6px)",
+        "purpose": "The symbol's band slides out along its own 15 degree axis once on load; the switch replays it as a 700ms transform transition."
+      },
+      {
+        "name": "range-lift",
+        "value": "translate 0 -1.5rem, background-color, border-color; 600ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "A range lifts off the curve as it is clamped (landing lifecycle chart)."
+      },
+      {
+        "name": "price-marker",
+        "value": "left 700ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The dotted price line slides to the new price (landing lifecycle chart)."
+      },
+      {
+        "name": "state-plate",
+        "value": "150ms",
+        "purpose": "Colour transitions on terminal controls, rows and tabs."
+      },
+      {
+        "name": "state-paper",
+        "value": "200ms",
+        "purpose": "Colour transitions on landing controls; height and colour of terminal chart bars."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation-duration: 0.01ms; transition-duration: 0.01ms; scroll-behavior: auto",
+        "purpose": "Applied to everything under prefers-reduced-motion: reduce."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button, paper",
+      "kind": "button",
+      "refersTo": "button-paper",
+      "description": "The one filled button on Oat ground.",
+      "html": "<a class=\"ds-btn-paper\" href=\"#\">Open the terminal</a>",
+      "css": ".ds-btn-paper { display: inline-flex; align-items: center; height: 3.25rem; padding: 0 1.75rem; background: var(--color-aubergine); color: var(--color-oat); font-family: var(--font-sans); font-size: 1rem; font-weight: 500; text-decoration: none; transition: background-color 200ms; } .ds-btn-paper:hover { background: #45325a; } .ds-btn-paper:active { transform: translateY(1px); } .ds-btn-paper:focus-visible { outline: 2px solid var(--color-aubergine); outline-offset: 2px; }"
+    },
+    {
+      "name": "Primary button, plate",
+      "kind": "button",
+      "refersTo": "button-oat",
+      "description": "The one filled button in the terminal: Oat with Aubergine text.",
+      "html": "<div class=\"ds-plate-btn\"><button class=\"ds-btn-oat\">Review quote</button></div>",
+      "css": ".ds-plate-btn { background: var(--color-surface); padding: 1.5rem; width: 24rem; max-width: 100%; } .ds-btn-oat { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 2.75rem; padding: 0 1rem; border: 0; background: var(--color-oat); color: var(--color-aubergine); font-family: var(--font-sans); font-size: 0.875rem; font-weight: 500; cursor: pointer; transition: background-color 150ms; } .ds-btn-oat:hover { background: white; } .ds-btn-oat:active { transform: translateY(1px); } .ds-btn-oat:disabled { background: var(--color-line); color: var(--color-oat-3); cursor: not-allowed; transform: none; } .ds-btn-oat:focus-visible { outline: 2px solid var(--color-oat); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary and quiet buttons",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Bordered and underlined actions in the terminal.",
+      "html": "<div class=\"ds-plate-sec\"><button class=\"ds-btn-secondary\">Connect wallet</button><button class=\"ds-btn-quiet\">Disconnect</button></div>",
+      "css": ".ds-plate-sec { background: var(--color-canvas); color: var(--color-oat); font-family: var(--font-sans); padding: 1.5rem; display: flex; align-items: center; gap: 1rem; } .ds-btn-secondary { height: 2.25rem; padding: 0 0.75rem; border: 1px solid var(--color-line); background: transparent; color: var(--color-oat); font-family: var(--font-sans); font-size: 0.8125rem; cursor: pointer; transition: color 150ms, background-color 150ms, border-color 150ms; } .ds-btn-secondary:hover { border-color: var(--color-oat-3); background: var(--color-raised); } .ds-btn-quiet { border: 0; background: transparent; padding: 0; color: var(--color-oat-2); font-family: var(--font-sans); font-size: 0.8125rem; text-decoration: underline; text-decoration-color: var(--color-oat-3); text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: pointer; transition: color 150ms, text-decoration-color 150ms; } .ds-btn-quiet:hover { color: var(--color-oat); text-decoration-color: var(--color-oat); } .ds-btn-secondary:focus-visible, .ds-btn-quiet:focus-visible { outline: 2px solid var(--color-oat); outline-offset: 2px; }"
+    },
+    {
+      "name": "Segmented control",
+      "kind": "chip",
+      "refersTo": "segmented-option",
+      "description": "A row of mutually exclusive choices: panel, duration, side, payout token.",
+      "html": "<div class=\"ds-plate-seg\"><div class=\"ds-seg\" role=\"radiogroup\" aria-label=\"Panel\"><button class=\"ds-seg-opt\" role=\"radio\" aria-checked=\"true\">Quote</button><button class=\"ds-seg-opt\" role=\"radio\" aria-checked=\"false\">Deposit</button></div></div>",
+      "css": ".ds-plate-seg { background: var(--color-surface); padding: 1.5rem; width: 24rem; max-width: 100%; } .ds-seg { display: flex; border: 1px solid var(--color-line); } .ds-seg-opt { flex: 1; min-width: 0; height: 2.25rem; padding: 0 0.5rem; border: 0; background: transparent; color: var(--color-oat-3); font-family: var(--font-sans); font-size: 0.8125rem; cursor: pointer; transition: color 150ms, background-color 150ms; } .ds-seg-opt + .ds-seg-opt { border-left: 1px solid var(--color-line); } .ds-seg-opt:hover { background: var(--color-raised); color: var(--color-oat); } .ds-seg-opt[aria-checked=\"true\"] { background: var(--color-line); color: var(--color-oat); } .ds-seg-opt:focus-visible { outline: 2px solid var(--color-oat); outline-offset: 2px; }"
+    },
+    {
+      "name": "Field with unit",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "A mono amount field with its unit inside the right edge.",
+      "html": "<div class=\"ds-plate-field\"><label class=\"ds-field-label\" for=\"ds-amount\">Amount</label><div class=\"ds-field-wrap\"><input id=\"ds-amount\" class=\"ds-field\" inputmode=\"decimal\" placeholder=\"0.00\"><span class=\"ds-field-unit\">mWETH</span></div></div>",
+      "css": ".ds-plate-field { background: var(--color-surface); padding: 1.5rem; width: 24rem; max-width: 100%; font-family: var(--font-sans); } .ds-field-label { display: block; font-size: 0.8125rem; color: var(--color-oat-2); } .ds-field-wrap { position: relative; margin-top: 0.375rem; } .ds-field { font-family: var(--font-mono); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.01em; width: 100%; height: 2.75rem; padding: 0 5rem 0 0.75rem; border: 1px solid var(--color-line); border-radius: 0; background: var(--color-canvas); color: var(--color-oat); font-size: 0.875rem; } .ds-field::placeholder { color: var(--color-oat-3); } .ds-field:focus { border-color: var(--color-oat-3); } .ds-field:focus-visible { outline: 2px solid var(--color-oat); outline-offset: 2px; } .ds-field-unit { font-family: var(--font-mono); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.01em; position: absolute; top: 0; bottom: 0; right: 0.75rem; display: flex; align-items: center; font-size: 0.8125rem; color: var(--color-oat-3); pointer-events: none; }"
+    },
+    {
+      "name": "Quote ledger",
+      "kind": "custom",
+      "refersTo": "aside-panel",
+      "description": "The premium leads at 3.5rem mono; the terms follow as ruled rows, each amount with its unit.",
+      "html": "<div class=\"ds-quote\"><h2 class=\"ds-quote-label\">Slot 3 / Call</h2><p class=\"ds-quote-premium\">3.66 <span>mUSDC</span></p><p class=\"ds-quote-sub\">Upfront premium</p><dl class=\"ds-rows\"><div class=\"ds-row\"><dt>Strike</dt><dd>3,100.00 <span>mUSDC</span></dd></div><div class=\"ds-row\"><dt>Collateral</dt><dd>1.00 <span>mWETH</span></dd></div></dl></div>",
+      "css": ".ds-quote { background: var(--color-surface); color: var(--color-oat); padding: 1.5rem; width: 24rem; max-width: 100%; font-family: var(--font-sans); } .ds-quote-label { font-family: var(--font-mono); font-size: 0.6875rem; line-height: 1rem; letter-spacing: 0.09em; text-transform: uppercase; margin: 0; font-weight: 400; color: var(--color-oat-2); } .ds-quote-premium { font-family: var(--font-mono); font-variant-numeric: tabular-nums lining-nums; margin: 1.25rem 0 0; font-size: 3.5rem; line-height: 1; letter-spacing: -0.03em; } .ds-quote-premium span { font-size: 1.25rem; letter-spacing: 0; color: var(--color-oat-2); } .ds-quote-sub { margin: 0.5rem 0 0; font-size: 0.8125rem; color: var(--color-oat-2); } .ds-rows { margin: 1.25rem 0 0; } .ds-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--color-line); padding: 0.625rem 0; } .ds-row dt { font-size: 0.8125rem; color: var(--color-oat-2); } .ds-row dd { font-family: var(--font-mono); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.01em; margin: 0; font-size: 0.9375rem; text-align: right; } .ds-row dd span { color: var(--color-oat-3); }"
+    },
+    {
+      "name": "Paper ledger",
+      "kind": "card",
+      "description": "Terms on the landing page: a label term and its sentence, ruled above each row.",
+      "html": "<dl class=\"ds-ledger\"><div class=\"ds-ledger-row\"><dt>Premium</dt><dd>One payment, upfront, in the pool&rsquo;s quote token.</dd></div><div class=\"ds-ledger-row\"><dt>Split</dt><dd>94% to the LP, 4% to the protocol, 2% to whoever settles it.</dd></div></dl>",
+      "css": ".ds-ledger { margin: 0; padding: 0 1.25rem; background: var(--color-oat); color: var(--color-aubergine); font-family: var(--font-sans); border-bottom: 1px solid var(--color-rule); } .ds-ledger-row { display: grid; grid-template-columns: 9rem minmax(0, 1fr); column-gap: 2rem; border-top: 1px solid var(--color-rule); padding: 1.25rem 0; } .ds-ledger-row dt { font-family: var(--font-mono); font-size: 0.6875rem; line-height: 1rem; letter-spacing: 0.09em; text-transform: uppercase; padding-top: 0.375rem; color: var(--color-ink-2); } .ds-ledger-row dd { margin: 0; max-width: 62ch; font-size: 1.0625rem; line-height: 1.75rem; }"
+    },
+    {
+      "name": "Terminal tabs",
+      "kind": "nav",
+      "description": "Text tabs on a rule; the active one carries a 2px Oat edge.",
+      "html": "<nav class=\"ds-tabs\" aria-label=\"Pool data\"><button class=\"ds-tab\" aria-pressed=\"true\">Slots <span>4</span></button><button class=\"ds-tab\" aria-pressed=\"false\">Options <span>1</span></button><button class=\"ds-tab\" aria-pressed=\"false\">Activity</button></nav>",
+      "css": ".ds-tabs { background: var(--color-canvas); color: var(--color-oat); font-family: var(--font-sans); display: flex; border-bottom: 1px solid var(--color-line); padding: 0 0.75rem; } .ds-tab { height: 2.75rem; padding: 0 0.75rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-oat-3); font-family: var(--font-sans); font-size: 0.8125rem; white-space: nowrap; cursor: pointer; transition: color 150ms, border-color 150ms; } .ds-tab:hover { color: var(--color-oat); } .ds-tab[aria-pressed=\"true\"] { border-bottom-color: var(--color-oat); color: var(--color-oat); } .ds-tab span { font-family: var(--font-mono); font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.01em; margin-left: 0.375rem; color: var(--color-oat-3); } .ds-tab:focus-visible { outline: 2px solid var(--color-oat); outline-offset: 2px; }"
+    },
+    {
+      "name": "Status line",
+      "kind": "custom",
+      "description": "One ruled mono line of live state, facts joined by slashes.",
+      "html": "<p class=\"ds-status\"><span class=\"ds-status-dot\"></span><span class=\"ds-status-first\">Sepolia</span><span class=\"ds-status-sep\">/</span><span>Block 7,214,880</span><span class=\"ds-status-sep\">/</span><span>4 slots open</span></p>",
+      "css": ".ds-status { font-family: var(--font-mono); font-size: 0.6875rem; line-height: 1rem; letter-spacing: 0.09em; text-transform: uppercase; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0; padding: 0.75rem 1.25rem; background: var(--color-oat); color: var(--color-ink-2); border-top: 1px solid var(--color-rule); border-bottom: 1px solid var(--color-rule); } .ds-status-dot { width: 0.375rem; height: 0.375rem; background: var(--color-aubergine); } .ds-status-first { color: var(--color-aubergine); } .ds-status-sep { color: var(--color-rule); }"
+    },
+    {
+      "name": "Liquidity chart",
+      "kind": "custom",
+      "description": "Slate bars on a baseline; hover the chart to see a range lift off the curve and turn Amber.",
+      "html": "<figure class=\"ds-chart\"><ul class=\"ds-legend\"><li><span class=\"ds-sw ds-sw-tick\"></span>Active AMM ticks</li><li><span class=\"ds-sw ds-sw-slot\"></span>Open Vise slots</li><li><span class=\"ds-sw ds-sw-clamped\"></span>Clamped ticks</li><li><span class=\"ds-sw ds-sw-itm\"></span>In the money</li></ul><div class=\"ds-plot\"><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:26%\"></span></span><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:29%\"></span></span><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:33%\"></span></span><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:38%\"></span></span><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:42%\"></span></span><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:45%\"></span></span><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:46%\"></span></span><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:44%\"></span></span><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:40%\"></span></span><span class=\"ds-col\"><span class=\"ds-range\"></span><span class=\"ds-amm\" style=\"height:35%\"></span></span><span class=\"ds-col\"><span class=\"ds-range\"></span><span class=\"ds-amm\" style=\"height:31%\"></span></span><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:28%\"></span></span><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:26%\"></span></span><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:25%\"></span></span><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:24%\"></span></span><span class=\"ds-col\"><span class=\"ds-amm\" style=\"height:24%\"></span></span></div></figure>",
+      "css": ".ds-chart { background: var(--color-canvas); color: var(--color-oat); font-family: var(--font-sans); margin: 0; padding: 1.5rem; } .ds-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0; padding: 0; list-style: none; font-size: 0.8125rem; color: var(--color-oat-2); } .ds-legend li { display: flex; align-items: center; gap: 0.5rem; } .ds-sw { width: 0.625rem; height: 0.625rem; } .ds-sw-tick { background: var(--color-tick); } .ds-sw-slot { background: var(--color-tick); border-top: 2px solid var(--color-oat); } .ds-sw-clamped { background: var(--color-clamped); } .ds-sw-itm { background: var(--color-itm); } .ds-plot { display: flex; align-items: flex-end; gap: 1px; height: 14rem; margin-top: 1.25rem; padding-top: 2rem; border-bottom: 1px solid var(--color-line); } .ds-col { display: flex; flex: 1; min-width: 0; height: 100%; flex-direction: column; justify-content: flex-end; } .ds-amm { width: 100%; background: var(--color-tick); } .ds-range { width: 100%; height: 30%; background: var(--color-tick); border-top: 2px solid var(--color-oat); transition: translate 600ms var(--ease-out-expo), background-color 600ms var(--ease-out-expo), border-color 600ms var(--ease-out-expo); } .ds-chart:hover .ds-range { translate: 0 -1.5rem; background: var(--color-clamped); border-color: var(--color-clamped); } @media (prefers-reduced-motion: reduce) { .ds-range { transition-duration: 0.01ms; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Identity Manual, Opened to the Terminal Plate",
+    "overview": "Vise ships as two pages of one printed manual. The landing page is the manual's paper: Oat ground, Aubergine ink, a tight display serif, and the symbol itself doing the explaining. The terminal is the manual's dark plate: near-black canvas, 1px rules, Oat text, mono figures. Both are flat, square and ruled. Nothing floats, nothing glows, nothing is rounded.\n\nThe system is built to state amounts. The fixed premium is the largest thing on the terminal (3.5rem mono), every figure sits beside its unit, and structure comes from ruled ledgers of term and value, not from boxes. Colour is rationed by meaning: Iris belongs to the brand mark, and three chart colours each say one thing about a range of liquidity.\n\nDensity differs by surface, not by vocabulary. The paper page is generous (5rem to 7rem between sections, lines held to 40 to 62ch); the plate is compact (0.8125rem interface text, 2.25rem to 2.75rem controls, 2.5rem table rows). The same labels, rules and numerals appear on both.",
+    "keyCharacteristics": [
+      "Two grounds, one vocabulary: Oat paper with Aubergine ink, and a canvas plate with Oat ink.",
+      "Square corners, 1px rules, no shadows.",
+      "Ruled ledgers instead of cards.",
+      "Mono uppercase labels joined with \" / \".",
+      "Tabular mono amounts, always with their unit.",
+      "Two authored motions, both telling the mechanism; everything else is a short colour change."
+    ],
+    "rules": [
+      {
+        "name": "The Mark Only Rule",
+        "body": "Iris appears in the brand mark and nowhere else: not in charts, not in links, not in selection, not in focus rings.",
+        "section": "colors"
+      },
+      {
+        "name": "The Signal Rule",
+        "body": "In a chart, Slate is on the curve, an Oat cap marks a Vise slot, Amber is clamped for an option, Emerald is clamped and in the money. A legend with those four entries sits beside every chart. Outside a chart, Amber and Emerald keep one status meaning each: Amber is waiting on something (a transaction in flight, a missing variable, an expired option nobody has settled), Emerald is done or live. They are never decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Follows the Ground Rule",
+        "body": "On paper the selection, focus ring (2px, 2px offset) and filled button are Aubergine. On any dark surface they are Oat. Dark surfaces opt in with the `on-dark` class.",
+        "section": "colors"
+      },
+      {
+        "name": "The Unit Rule",
+        "body": "Every amount carries its unit beside it, in the same mono, one text step quieter in colour: \"3.66 mUSDC\", never a bare number. Table columns put the unit in the header instead.",
+        "section": "typography"
+      },
+      {
+        "name": "The Slash Rule",
+        "body": "Labels that carry more than one fact join them with \" / \" (\"Slot 3 / Call\", \"Testnet demo / Mock tokens / Unaudited contracts\"). Token symbols keep their own case inside an uppercase label.",
+        "section": "typography"
+      },
+      {
+        "name": "The Ruled Ledger Rule",
+        "body": "Grouped facts are a list with a 1px rule above each row and one closing rule below, term on the left, value on the right. There are no cards.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep every corner square and every rule 1px; use a 2px edge only to mark the active or selected thing.",
+      "Do put the unit beside every amount, in mono, with tabular lining numerals.",
+      "Do group facts as ruled ledgers: term left, value right, a rule above each row.",
+      "Do set labels in mono uppercase at 0.6875rem with 0.09em tracking, and join facts with \" / \".",
+      "Do use Oat for selection, focus and the filled button on dark surfaces, and Aubergine for the same on paper.",
+      "Do ship a legend with any chart, and keep Slate, Amber and Emerald to the meanings in the Signal Rule.",
+      "Do ease authored motion with `cubic-bezier(0.16, 1, 0.3, 1)` over 600 to 700ms, keep state changes to 150 to 200ms colour transitions, and honour reduced motion.",
+      "Do say what is missing or unknown in the same typographic line that would have carried the value."
+    ],
+    "donts": [
+      "Don't use Iris outside the brand mark.",
+      "Don't add shadows, blur, gradients or rounded corners.",
+      "Don't wrap content in cards or stat tiles; rule it.",
+      "Don't set the display serif on the terminal, or body copy in mono.",
+      "Don't animate anything that is not the band sliding on its axis or a range leaving the curve, beyond short colour transitions and loading placeholders.",
+      "Don't redraw the symbol or wordmark; use the supplied files in `public/brand/`, the full signature at 96px or wider."
+    ]
+  }
+}

@@ -1,0 +1,141 @@
+@import "tailwindcss";
+
+/* Vise identity manual 2.0. The first nine colours and the three families are the brand kit's
+   tokens (Vise-Brand-Kit/implementation/vise-tokens.css); the rest are steps derived from them. */
+@theme {
+  --color-aubergine: #2f203a;
+  --color-iris: #9577b8;
+  --color-oat: #f5efe5;
+  --color-canvas: #0a0b0d;
+  --color-surface: #14161a;
+  --color-line: #262a32;
+  --color-tick: #8995a6;
+  --color-clamped: #ffb547;
+  --color-itm: #45c398;
+
+  /* Paper: text and rules tinted from Aubergine */
+  --color-ink-2: #5a4d63;
+  --color-rule: #cdc5cb;
+  /* The Aubergine band: its hover step, its rule and its secondary text */
+  --color-aubergine-2: #45325a;
+  --color-aubergine-rule: #4b3a57;
+  --color-aubergine-ink: #cfc3d6;
+  /* Terminal: text steps tinted from Oat */
+  --color-oat-2: #b5afa6;
+  --color-oat-3: #8d8880;
+  --color-raised: #1b1e24;
+  --color-danger: #f0705a;
+
+  --font-display: var(--font-tinos), "Liberation Serif", Georgia, serif;
+  --font-sans: var(--font-roboto), Roboto, Arial, sans-serif;
+  --font-mono: var(--font-cousine), "Liberation Mono", Consolas, monospace;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-oat);
+    color: var(--color-aubergine);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+  ::selection {
+    background: var(--color-aubergine);
+    color: var(--color-oat);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-aubergine);
+    outline-offset: 2px;
+  }
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  input {
+    caret-color: currentColor;
+  }
+  /* Number inputs read as plain fields: the stepper arrows belong to no design. */
+  input[type="number"] {
+    appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+
+  /* The terminal is dark edge to edge, overscroll included. */
+  html:has([data-surface="terminal"]) {
+    background: var(--color-canvas);
+  }
+
+  /* Dark surfaces: the terminal, and the canvas and Aubergine bands on the landing page. */
+  .on-dark {
+    color: var(--color-oat);
+    color-scheme: dark;
+    scrollbar-color: var(--color-line) transparent;
+  }
+  .on-dark ::selection,
+  .on-dark::selection {
+    background: var(--color-oat);
+    color: var(--color-canvas);
+  }
+  .on-dark :focus-visible {
+    outline-color: var(--color-oat);
+  }
+}
+
+@layer components {
+  /* Display serif: the first thing a reader sees. */
+  .display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.035em;
+    line-height: 0.98;
+    text-wrap: balance;
+  }
+  /* Mono uppercase label, as in the manual's running heads. */
+  .label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+  /* Amounts: tabular lining numerals, units beside them. */
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums lining-nums;
+    letter-spacing: -0.01em;
+  }
+}
+
+/* The symbol's one authored move: the band starts inside the circle and slides out along its own
+   15 degree axis. Only `from` is given, so it lands wherever the current state puts the band. */
+@keyframes vise-band-out {
+  from {
+    transform: translate(-62px, 16.6px);
+  }
+}
+.band-enter {
+  animation: vise-band-out 700ms var(--ease-out-expo) 450ms backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
