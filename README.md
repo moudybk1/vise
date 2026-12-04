@@ -78,12 +78,14 @@ Until `RPC_URL` and the hook and pool are set, `/terminal` shows a setup screen 
 You need a Sepolia RPC URL and a key holding a little Sepolia ETH. The Uniswap v4 PoolManager on Sepolia (`0xE03A1074c86CFeDd5C142C4F04F1a1536e203543`) is built into the script. From `contracts/`:
 
 ```bash
-forge script script/01_MineAndDeploy.s.sol --rpc-url $RPC_URL --private-key $DEPLOYER_PRIVATE_KEY --broadcast
+forge script script/01_MineAndDeploy.s.sol --rpc-url $RPC_URL --private-key $DEPLOYER_PRIVATE_KEY --broadcast --hardfork amsterdam
 ```
 
 ```bash
-forge script script/02_InitAndSeedPool.s.sol --rpc-url $RPC_URL --private-key $DEPLOYER_PRIVATE_KEY --broadcast
+forge script script/02_InitAndSeedPool.s.sol --rpc-url $RPC_URL --private-key $DEPLOYER_PRIVATE_KEY --broadcast --hardfork amsterdam
 ```
+
+`--hardfork amsterdam` makes forge simulate with the gas rules Sepolia now runs. Without it forge under-estimates the hook deployment (about 6M gas against the roughly 38M it needs) and the transaction runs out of gas.
 
 The deployer becomes the guardian and the treasury unless `GUARDIAN` and `TREASURY` are set. The second script must be run by the guardian. Add `--verify --etherscan-api-key <key>` to either command to verify the sources.
 
