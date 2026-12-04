@@ -60,7 +60,10 @@ if (write) {
   log(`Writing as ${account.address} on chain ${client.chain?.id}`);
   for (const [name, , records] of names) {
     if (!name) continue;
-    const resolver = await client.getEnsResolver({ name: normalize(name) });
+    const resolver = await client.getEnsResolver({
+      name: normalize(name),
+      ...(config.ensUniversalResolver ? { universalResolverAddress: config.ensUniversalResolver } : {}),
+    });
     for (const [key, value] of records) {
       if (value === null) continue;
       const hash = await wallet.writeContract({

@@ -22,12 +22,15 @@ export function Providers({ chainId, publicRpcUrl, children }: Props) {
     () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }),
   );
   const [config] = useState(() => {
-    const chain = chainFor(chainId);
+    // PUBLIC_RPC_URL replaces the chain's default endpoint, so receipts and the anvil connector's
+    // eth_sendTransaction (it always posts to the chain's default URL) reach the same node.
+    const known = chainFor(chainId);
+    const chain = publicRpcUrl ? { ...known, rpcUrls: { default: { http: [publicRpcUrl] } } } : known;
     return createConfig({
       chains: [chain],
       connectors: [injected(), ...(chainId === 31337 ? [mock({ accounts: ANVIL_ACCOUNTS })] : [])],
       // Without PUBLIC_RPC_URL the chain's default public endpoint is used for receipts.
-      transports: { [chain.id]: http(publicRpcUrl ?? undefined) },
+      transports: { [chain.id]: http() },
       // anvil mines every second; public testnets every twelve.
       pollingInterval: chainId === 31337 ? 1_000 : 4_000,
       ssr: true,

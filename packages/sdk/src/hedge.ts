@@ -1,9 +1,10 @@
-import { encodeFunctionData, erc20Abi, formatUnits, namehash, zeroHash, type Address, type Hex } from 'viem';
+import { encodeFunctionData, erc20Abi, formatUnits, maxUint256, namehash, zeroHash, type Address, type Hex } from 'viem';
 import { normalize } from 'viem/ens';
 import { viseHookAbi } from './abi.ts';
 import {
   AGENT_RECORD_KEYS,
   ViseError,
+  describeRevert,
   parseOwnedAccounts,
   parsePaymentPreference,
   readEnsRecords,
@@ -163,6 +164,8 @@ export async function quoteOption(ctx: Ctx, input: QuoteInput) {
 
   try {
     const pool = await readPool(ctx);
+    // quotePremium does not check the pause, but buyOption would revert: say so before any approval.
+    if (pool.paused) throw new ViseError('ENTRY_PAUSED', 409, describeRevert('EntryPaused')!);
     if (input.durationSeconds < pool.minDuration || input.durationSeconds > pool.maxDuration) {
       throw new ViseError(
         'INVALID_DURATION',
@@ -301,7 +304,7 @@ export type BuildBuyInput = {
 
 /** Policy-checked, slippage-guarded calldata for `buyOption`, with the approval it needs. */
 export async function buildBuyTx(ctx: Ctx, input: BuildBuyInput) {
-  if (!/^\d+$/.test(input.maxPremiumQuote)) {
+  if (!/^\d+$/.test(input.maxPremiumQuote) || BigInt(input.maxPremiumQuote) > maxUint256) {
     throw new ViseError('BAD_REQUEST', 400, 'maxPremiumQuote must be a whole number in the quote token\'s smallest unit.');
   }
   const maxPremiumQuote = BigInt(input.maxPremiumQuote);

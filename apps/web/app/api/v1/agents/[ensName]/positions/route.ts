@@ -10,7 +10,8 @@ export const dynamic = 'force-dynamic';
  * ENSIP-28 wallets, ENSIP-31 preference, and the options bought under it.
  */
 export const GET = route(async (_request, { ensName }) => {
-  const name = decodeURIComponent(ensName ?? '');
+  // Next has already decoded the segment: decoding again breaks on a literal "%".
+  const name = ensName ?? '';
   let node: string;
   try {
     node = namehash(normalize(name));

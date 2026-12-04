@@ -21,6 +21,9 @@ export const POST = route(async (request) => {
     throw new ViseError('BAD_REQUEST', 400, 'direction must be CALL or PUT.');
   }
   const durationSeconds = Number(input.durationSeconds ?? snapshot.pool.minDuration);
+  if (!Number.isInteger(durationSeconds) || durationSeconds < 1) {
+    throw new ViseError('BAD_REQUEST', 400, 'durationSeconds must be a positive integer.');
+  }
   claimAgentRun();
   try {
     return await executeHedge(await getCtx(), key, { direction: input.direction, durationSeconds });

@@ -50,7 +50,13 @@ const mcp = await connectMcp();
 async function tool<T>(name: string, args: Record<string, unknown>): Promise<T> {
   const result = await mcp.callTool({ name, arguments: args });
   const [first] = result.content as { type: string; text: string }[];
-  const payload = JSON.parse(first?.text ?? '{}') as T & { error?: { code: string; message: string } };
+  let payload: T & { error?: { code: string; message: string } };
+  try {
+    payload = JSON.parse(first?.text ?? '{}');
+  } catch {
+    // Input validation errors come back as plain text, not JSON.
+    throw new ViseError('MCP_TOOL_ERROR', 502, first?.text ?? `${name} failed.`);
+  }
   if (result.isError || payload.error) {
     throw new ViseError(payload.error?.code ?? 'MCP_TOOL_ERROR', 502, payload.error?.message ?? `${name} failed.`);
   }

@@ -98,7 +98,9 @@ export async function getSnapshot(minBlock?: bigint): Promise<Snapshot> {
   if (minBlock !== undefined && store.snapshot) {
     const held = store.snapshot;
     const current = await held.promise.catch(() => null);
-    if (current && BigInt(current.pool.blockNumber) < minBlock && store.snapshot === held) delete store.snapshot;
+    // At most one forced re-read a second: `after` comes from the client and must not switch the cache off.
+    const fresh = Date.now() - held.at < 1_000;
+    if (current && BigInt(current.pool.blockNumber) < minBlock && !fresh && store.snapshot === held) delete store.snapshot;
   }
   return cached('snapshot', 3_000, async () => {
     try {

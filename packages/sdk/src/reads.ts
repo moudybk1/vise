@@ -180,6 +180,8 @@ export async function readSlots(client: PublicClient, pool: Pool, options: Optio
       const [outOfRange, optionType, collateralCurrency, collateralAmount, previewStrike] = preview;
 
       const status: SlotStatus = withdrawn ? 'CLOSED' : isLocked ? 'LOCKED' : outOfRange ? 'AVAILABLE' : 'IN_RANGE';
+      // Solidity's integer division truncates toward zero; an odd tick spacing leaves a remainder.
+      const midTick = Math.trunc((tickLower + tickUpper) / 2);
       const slot: Slot = {
         id,
         lpOwner,
@@ -189,8 +191,8 @@ export async function readSlots(client: PublicClient, pool: Pool, options: Optio
         status,
         optionType: null,
         collateral: null,
-        strikeTick: (tickLower + tickUpper) / 2,
-        strikePrice: tickToPrice((tickLower + tickUpper) / 2, frame),
+        strikeTick: midTick,
+        strikePrice: tickToPrice(midTick, frame),
         otmPercent: null,
         notionalQuote: null,
         activeOptionId: isLocked ? Number(activeOptionId) : null,
@@ -432,7 +434,10 @@ export async function syncActivity(
     };
   });
 
-  cursor.entries = [...fresh, ...cursor.entries].slice(0, MAX_ENTRIES);
-  cursor.scannedTo = latest;
+  // Two snapshot loads can overlap (a slow RPC outlives the 3 second cache) and scan the same
+  // blocks: keep each event once, and never move the cursor backwards.
+  const held = new Set(cursor.entries.map((entry) => entry.id));
+  cursor.entries = [...fresh.filter((entry) => !held.has(entry.id)), ...cursor.entries].slice(0, MAX_ENTRIES);
+  if (cursor.scannedTo === null || latest > cursor.scannedTo) cursor.scannedTo = latest;
   if (firstScan) cursor.fromBlock = reached;
 }
