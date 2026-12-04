@@ -16,24 +16,25 @@ const VARIABLES: [name: string, what: string][] = [
 ];
 
 const STEPS: [what: string, command: string][] = [
-  ['Deploy the hook, the mock tokens and the test routers.', 'forge script script/01_MineAndDeploy.s.sol --rpc-url $RPC_URL --private-key $DEPLOYER_PRIVATE_KEY --broadcast'],
-  ['Allowlist the pool, initialize it and seed four slots.', 'forge script script/02_InitAndSeedPool.s.sol --rpc-url $RPC_URL --private-key $DEPLOYER_PRIVATE_KEY --broadcast'],
+  // Sepolia needs --hardfork amsterdam, or forge under-estimates the hook deployment's gas.
+  ['Deploy the hook, the mock tokens and the test routers.', 'forge script script/01_MineAndDeploy.s.sol --rpc-url $RPC_URL --private-key $DEPLOYER_PRIVATE_KEY --broadcast --hardfork amsterdam'],
+  ['Allowlist the pool, initialize it and seed four slots.', 'forge script script/02_InitAndSeedPool.s.sol --rpc-url $RPC_URL --private-key $DEPLOYER_PRIVATE_KEY --broadcast --hardfork amsterdam'],
   ['Copy the addresses the scripts wrote into .env at the repository root, add RPC_URL, and restart.', 'cat contracts/deployments/11155111.env >> .env'],
 ];
 
 /** Shown instead of the terminal while required configuration is missing. Nothing is simulated. */
 export function Setup({ missing, invalid }: { missing: string[]; invalid: string[] }) {
   return (
-    <div data-surface="terminal" className="on-dark min-h-dvh bg-canvas text-sm">
-      <header className="flex h-12 items-center gap-5 border-b border-line px-4 sm:px-6">
+    <div className="min-h-dvh text-sm">
+      <header className="flex h-14 items-center gap-5 border-b border-line px-4 sm:px-6">
         <Link href="/" aria-label="Vise, back to the overview">
-          <Logo tone="dark" width={96} />
+          <Logo tone="dark" width={92} />
         </Link>
         <span className="label text-oat-3">Terminal / not configured</span>
       </header>
 
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
-        <h1 className="text-[1.75rem] leading-tight font-medium tracking-[-0.015em]">The terminal is not configured yet.</h1>
+        <h1 className="display text-[2.25rem]">The terminal is not configured yet.</h1>
         <p className="mt-4 max-w-[62ch] leading-6 text-oat-2">
           It shows live chain state and nothing else, so it needs an RPC endpoint and a deployed hook before it can draw a
           single bar. Set the variables marked missing, then restart the server.

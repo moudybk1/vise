@@ -1,19 +1,19 @@
 'use client';
 
-import { chainFor, type AccountState, type Shock } from '@vise-protocol/sdk';
+import { chainFor, type AccountState } from '@vise-protocol/sdk';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useConnect, useConnection, useConnectors, useDisconnect, useSwitchChain } from 'wagmi';
 import { Logo } from '@/components/Logo';
-import { shortAddress } from '@/lib/format';
+import { percent, price, shortAddress } from '@/lib/format';
 import type { Snapshot } from '@/lib/server';
 import { AccountBlock, DemoControls } from './Account';
 import { DepositPanel } from './DepositPanel';
 import { Histogram } from './Histogram';
-import { post, TxProvider, useAccountState, useChainNow, useSnapshot, useTx, type ApiError } from './hooks';
+import { TxProvider, useAccountState, useChainNow, useSnapshot, useTx, type ApiError } from './hooks';
 import { QuotePanel, durationsFor, type Wallet } from './QuotePanel';
 import { ActivityList, EnsTab, OptionsTable, SlotsTable, YieldTab } from './Tables';
-import { Badge, Button, Notice, Segmented, Skeleton, TxLink, cx } from './ui';
+import { Amount, Badge, Button, Notice, Skeleton, Tabs, TxLink, cx } from './ui';
 
 export function Terminal({ chainId }: { chainId: number }) {
   return (
@@ -28,7 +28,9 @@ function Screen({ chainId }: { chainId: number }) {
   const chain = chainFor(chainId);
   const { address, chainId: walletChainId, status } = useConnection();
   const connected = status === 'connected' && address !== undefined;
+  const [menuOpen, setMenuOpen] = useState(false);
   const wallet: Wallet = {
+    connect: connected ? undefined : () => setMenuOpen(true),
     address: connected ? address : undefined,
     problem: !connected
       ? 'Connect a wallet to sign this.'
@@ -37,43 +39,20 @@ function Screen({ chainId }: { chainId: number }) {
         : null,
   };
   const account = useAccountState(wallet.address).data;
-  const [showGuide, setShowGuide] = useState(false);
-  const [mode, setMode] = useState<'quote' | 'deposit' | 'testnet'>('quote');
 
   return (
-    <div data-surface="terminal" className="on-dark min-h-dvh text-sm">
-      {/* Pure Minimal Top Navbar — Logo on left, Guide + Wallet on right */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-canvas/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-[1460px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-dvh text-sm">
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas">
+        <div className={cx(SHELL, 'flex h-14 items-center justify-between gap-4')}>
           <Link href="/" aria-label="Vise, back to the overview" className="shrink-0">
-            <Logo tone="dark" width={86} />
+            <Logo tone="dark" width={92} />
           </Link>
-
-          <div className="flex shrink-0 items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setShowGuide(true)}
-              className="hidden items-center rounded-lg border border-white/[0.08] bg-white/[0.025] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-oat-2 transition-colors hover:border-white/[0.18] hover:text-oat sm:inline-flex"
-            >
-              Guide
-            </button>
-
-            <WalletControl chainId={chainId} blockNumber={snapshot.data?.pool.blockNumber} />
-          </div>
+          <WalletControl chainId={chainId} blockNumber={snapshot.data?.pool.blockNumber} open={menuOpen} setOpen={setMenuOpen} />
         </div>
       </header>
 
       {snapshot.data ? (
-        <Workspace
-          snapshot={snapshot.data}
-          account={account}
-          wallet={wallet}
-          stale={snapshot.isError ? snapshot.error : null}
-          mode={mode}
-          onMode={setMode}
-          showGuide={showGuide}
-          onCloseGuide={() => setShowGuide(false)}
-        />
+        <Workspace snapshot={snapshot.data} account={account} wallet={wallet} stale={snapshot.isError ? snapshot.error : null} />
       ) : snapshot.isError ? (
         <ReadFailure error={snapshot.error} />
       ) : (
@@ -84,8 +63,8 @@ function Screen({ chainId }: { chainId: number }) {
   );
 }
 
-const TABS = ['slots', 'options', 'activity', 'yield', 'ens'] as const;
-type Tab = (typeof TABS)[number];
+const SHELL = 'mx-auto max-w-[1460px] px-4 sm:px-6 lg:px-8';
+type Tab = 'slots' | 'options' | 'activity' | 'yield' | 'ens';
 type PanelMode = 'quote' | 'deposit' | 'testnet';
 
 function Workspace({
@@ -93,23 +72,14 @@ function Workspace({
   account,
   wallet,
   stale,
-  mode,
-  onMode,
-  showGuide,
-  onCloseGuide,
 }: {
   snapshot: Snapshot;
   account: AccountState | undefined;
   wallet: Wallet;
   stale: ApiError | null;
-  mode: PanelMode;
-  onMode: (mode: PanelMode) => void;
-  showGuide: boolean;
-  onCloseGuide: () => void;
 }) {
   const { pool, slots, options } = snapshot;
   const now = useChainNow(pool.blockTime, pool.blockNumber);
-  const { run, busy } = useTx();
 
   const [selectedId, setSelectedId] = useState<number | null>(() => {
     const nearest = [...slots]
@@ -118,122 +88,103 @@ function Workspace({
     return (nearest ?? slots.find((candidate) => candidate.status !== 'CLOSED') ?? slots[0])?.id ?? null;
   });
   const [tab, setTab] = useState<Tab>('slots');
-  const [shockError, setShockError] = useState<string | null>(null);
+  const [mode, setMode] = useState<PanelMode>('quote');
   const [duration, setDuration] = useState(() => {
     const allowed = durationsFor(pool);
     return allowed.includes(3600) ? 3600 : allowed[0]!;
   });
 
   const slot = slots.find((candidate) => candidate.id === selectedId) ?? slots[0] ?? null;
-
   const select = (slotId: number) => {
     setSelectedId(slotId);
-    onMode('quote');
+    setMode('quote');
   };
-
-  const handleQuickShock = async (pct: number) => {
-    if (!wallet.address) return;
-    setShockError(null);
-    try {
-      const plan = await post<Shock>('/api/v1/demo/simulate-shock', { percent: pct, account: wallet.address });
-      await run(plan.txs);
-    } catch (error) {
-      setShockError((error as ApiError).message);
-    }
-  };
-
   const tableProps = { snapshot, selectedId: slot?.id ?? null, onSelect: select, address: wallet.address, now };
-  const tabLabels: Record<Tab, [string, number | null]> = {
-    slots: ['Option Chain', slots.filter((candidate) => candidate.status !== 'CLOSED').length],
-    options: ['Positions & History', options.length],
-    activity: ['Live Activity', null],
-    yield: ['LP Yield', null],
-    ens: ['ENS & MCP', null],
-  };
 
-  const panelOptions: { value: PanelMode; label: string }[] = [
-    { value: 'quote', label: 'Buy Option' },
-    { value: 'deposit', label: 'Provide LP' },
-    ...(snapshot.demo ? [{ value: 'testnet' as const, label: 'Testnet' }] : []),
+  // Where the visitor is in the lifecycle. The first step that is not done is the lit one.
+  const steps: Step[] = [
+    {
+      title: 'Connect a wallet',
+      hint: wallet.connect ? 'Press here to choose a wallet.' : 'Switch your wallet to this network from the top bar.',
+      done: wallet.address !== undefined && wallet.problem === null,
+      open: wallet.connect,
+    },
+    ...(snapshot.demo
+      ? [
+          {
+            title: 'Mint test tokens',
+            hint: `The Testnet tab mints 10 ${pool.base.symbol} and 30,000 ${pool.quote.symbol} to your wallet.`,
+            done: account !== undefined && BigInt(account.quote.balance) > 0n,
+            open: () => setMode('testnet'),
+          },
+        ]
+      : []),
+    {
+      title: 'Buy an option',
+      hint: 'Pick a strike on the chart or in the table, then pay one fixed premium.',
+      done: options.length > 0,
+      open: () => setMode('quote'),
+    },
+    {
+      title: snapshot.demo ? 'Move the price, then settle' : 'Settle at expiry',
+      hint: snapshot.demo
+        ? 'Shock the spot price from the Testnet tab. After expiry, settling pays the 2% keeper bounty.'
+        : 'After expiry anyone can settle. Settling pays the 2% keeper bounty.',
+      done: options.some((option) => option.status === 'SETTLED_ITM' || option.status === 'SETTLED_OTM'),
+      open: snapshot.demo ? () => setMode('testnet') : () => setTab('options'),
+    },
   ];
 
-  const hasWallet = wallet.address !== undefined && wallet.problem === null;
-  const hasFunds = account !== undefined && BigInt(account.quote.balance) > 0n;
-  const hasBought = options.length > 0;
-  const hasSettled = options.some((o) => o.status === 'SETTLED_ITM' || o.status === 'SETTLED_OTM');
-
   return (
-    <main className="mx-auto max-w-[1460px] px-4 py-5 pb-20 sm:px-6 lg:px-8">
+    <main className={cx(SHELL, 'pb-24')}>
       {stale ? (
-        <div className="mb-4">
+        <div className="mt-4">
           <Notice tone="warn">
             Last read failed, showing block {pool.blockNumber}. {stale.message} Retrying every 3s.
           </Notice>
         </div>
       ) : null}
       {pool.paused ? (
-        <div className="mb-4">
+        <div className="mt-4">
           <Notice tone="warn">The guardian has paused new deposits and purchases. Settlement, claims and withdrawals remain open.</Notice>
         </div>
       ) : null}
 
-      {/* Main 2-Column Workspace */}
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_410px] xl:grid-cols-[minmax(0,1fr)_430px]">
-        {/* Left Column: Strike Map + Option Chain */}
-        <div className="min-w-0 space-y-5">
-          <Histogram
-            pool={pool}
-            bins={snapshot.histogram}
-            slots={slots}
-            selectedSlotId={slot?.id ?? null}
-            onSelect={select}
-            quickShock={
-              snapshot.demo && snapshot.swapRouter
-                ? {
-                    disabled: wallet.problem !== null || busy,
-                    onShock: handleQuickShock,
-                    error: shockError,
-                  }
-                : undefined
-            }
-          />
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5 pt-7 pb-6">
+        <h1 className="display text-[2.25rem]">
+          {pool.base.symbol} <span className="text-oat-3">/</span> {pool.quote.symbol}
+        </h1>
+        <dl className="flex flex-wrap gap-x-9 gap-y-3">
+          <Stat term="Spot">
+            <Amount value={price(pool.spotPrice)} unit={pool.quote.symbol} />
+          </Stat>
+          <Stat term={`TWAP / ${pool.twapWindow}s`}>
+            <Amount value={price(pool.twapPrice)} unit={pool.quote.symbol} />
+          </Stat>
+          <Stat term="Implied volatility">{percent(pool.sigma * 100, 1)}</Stat>
+          <Stat term="Pool fee">{percent(pool.key.fee / 10_000)}</Stat>
+        </dl>
+      </div>
 
-          <section className="t-card overflow-hidden">
-            <nav
-              aria-label="Pool data"
-              className="flex items-center gap-1 overflow-x-auto border-b border-white/[0.07] bg-white/[0.015] px-3 py-2 sm:px-4"
-            >
-              {TABS.map((name) => {
-                const [label, count] = tabLabels[name];
-                const active = tab === name;
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setTab(name)}
-                    className={cx(
-                      'flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[0.8125rem] font-medium whitespace-nowrap transition-all duration-150',
-                      active
-                        ? 'bg-raised text-oat shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                        : 'text-oat-3 hover:bg-white/[0.03] hover:text-oat-2',
-                    )}
-                  >
-                    <span>{label}</span>
-                    {count !== null ? (
-                      <span
-                        className={cx(
-                          'num rounded-full px-1.5 py-0.5 text-[0.6875rem] leading-none',
-                          active ? 'bg-white/[0.08] text-oat' : 'bg-white/[0.04] text-oat-3',
-                        )}
-                      >
-                        {count}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </nav>
+      <Steps steps={steps} />
+
+      <div className="mt-8 grid grid-cols-1 items-start gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_25.5rem]">
+        <div className="min-w-0 space-y-12">
+          <Histogram pool={pool} bins={snapshot.histogram} slots={slots} selectedSlotId={slot?.id ?? null} onSelect={select} />
+
+          <section>
+            <Tabs
+              label="Pool data"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: 'slots', label: 'Option chain', badge: slots.filter((candidate) => candidate.status !== 'CLOSED').length },
+                { value: 'options', label: 'Positions', badge: options.length },
+                { value: 'activity', label: 'Activity' },
+                { value: 'yield', label: 'LP yield' },
+                { value: 'ens', label: 'ENS and MCP' },
+              ]}
+            />
             {tab === 'slots' ? <SlotsTable {...tableProps} /> : null}
             {tab === 'options' ? <OptionsTable {...tableProps} /> : null}
             {tab === 'activity' ? <ActivityList snapshot={snapshot} now={now} /> : null}
@@ -242,179 +193,117 @@ function Workspace({
           </section>
         </div>
 
-        {/* Right Sticky Double-Bezel Trade Studio */}
-        <aside className="space-y-4 lg:sticky lg:top-20" aria-label="Trade">
-          <div className="rounded-[1.25rem] border border-white/[0.08] bg-white/[0.02] p-1.5 shadow-[0_28px_60px_-20px_rgba(0,0,0,0.85)]">
-            <div className="rounded-[calc(1.25rem-0.375rem)] bg-surface p-4.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] sm:p-5">
-              <Segmented label="Action" value={mode} onChange={onMode} options={panelOptions} />
-
-              <div className="mt-4">
-                {mode === 'quote' ? (
-                  <QuotePanel
-                    snapshot={snapshot}
-                    slot={slot}
-                    onSelectSlot={select}
-                    account={account}
-                    wallet={wallet}
-                    now={now}
-                    duration={duration}
-                    onDuration={setDuration}
-                    onDeposit={() => onMode('deposit')}
-                    onOpenTestnet={snapshot.demo ? () => onMode('testnet') : undefined}
-                  />
-                ) : mode === 'deposit' ? (
-                  <DepositPanel snapshot={snapshot} account={account} wallet={wallet} onCreated={select} />
-                ) : (
-                  <DemoControls snapshot={snapshot} account={account} wallet={wallet} />
-                )}
-              </div>
+        <aside className="space-y-8 max-lg:order-first lg:sticky lg:top-20" aria-label="Trade">
+          <div className="ticks border border-line px-5 pt-1 pb-5 [--tick-fill:var(--color-surface)] [--tick:var(--color-oat-2)]">
+            <Tabs
+              label="Action"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'quote', label: 'Buy an option' },
+                { value: 'deposit', label: 'Provide liquidity' },
+                ...(snapshot.demo ? [{ value: 'testnet' as const, label: 'Testnet' }] : []),
+              ]}
+            />
+            <div className="mt-5">
+              {mode === 'quote' ? (
+                <QuotePanel
+                  snapshot={snapshot}
+                  slot={slot}
+                  onSelectSlot={select}
+                  account={account}
+                  wallet={wallet}
+                  now={now}
+                  duration={duration}
+                  onDuration={setDuration}
+                  onDeposit={() => setMode('deposit')}
+                  onOpenTestnet={snapshot.demo ? () => setMode('testnet') : undefined}
+                />
+              ) : mode === 'deposit' ? (
+                <DepositPanel snapshot={snapshot} account={account} wallet={wallet} onCreated={select} />
+              ) : (
+                <DemoControls snapshot={snapshot} account={account} wallet={wallet} />
+              )}
             </div>
           </div>
 
           <AccountBlock snapshot={snapshot} account={account} wallet={wallet} />
         </aside>
       </div>
-
-      {/* Visual "How Vise Works" Modal */}
-      {showGuide ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="guide-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
-          onClick={onCloseGuide}
-        >
-          <div
-            className="w-full max-w-2xl rounded-2xl border border-white/[0.12] bg-surface p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <Badge tone="oat">Protocol Guide</Badge>
-                <h2 id="guide-modal-title" className="mt-2 text-xl font-bold text-oat">
-                  How Vise 0DTE Options Work
-                </h2>
-                <p className="mt-1 text-xs leading-5 text-oat-2">
-                  Vise turns idle out-of-range Uniswap v4 LP positions into fully collateralized, fixed-premium options with zero liquidation risk.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onCloseGuide}
-                className="shrink-0 whitespace-nowrap rounded-lg border border-white/[0.08] px-2.5 py-1 text-xs text-oat-2 hover:bg-white/[0.06] hover:text-oat"
-              >
-                Close ✕
-              </button>
-            </div>
-
-            <ol className="mt-5 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-              <StepItem
-                step={1}
-                done={hasWallet}
-                title="Connect a wallet"
-                hint="Select Anvil Test Account in the top-right bar for instant 1-click signing."
-              />
-              <StepItem
-                step={2}
-                done={hasFunds}
-                title="Mint mock tokens"
-                hint="Grab 10 mWETH + 30,000 mUSDC from the free Testnet Faucet."
-                onClick={
-                  snapshot.demo
-                    ? () => {
-                        onMode('testnet');
-                        onCloseGuide();
-                      }
-                    : undefined
-                }
-              />
-              <StepItem
-                step={3}
-                done={hasBought}
-                title="Simulate P&L & buy option"
-                hint="Pick a Call (bullish) or Put (bearish), test payouts on the P&L curve, and pay one fixed upfront premium."
-                onClick={() => {
-                  onMode('quote');
-                  onCloseGuide();
-                }}
-              />
-              <StepItem
-                step={4}
-                done={hasSettled}
-                title="Shock spot & settle"
-                hint="Use Shock spot (−5% / +5%) to push your option in the money, then settle after expiry to earn the 2% keeper bounty."
-                onClick={
-                  snapshot.demo
-                    ? () => {
-                        onMode('testnet');
-                        onCloseGuide();
-                      }
-                    : undefined
-                }
-              />
-            </ol>
-          </div>
-        </div>
-      ) : null}
     </main>
   );
 }
 
-function StepItem({
-  step,
-  done,
-  title,
-  hint,
-  onClick,
-}: {
-  step: number;
-  done: boolean;
-  title: string;
-  hint: string;
-  onClick?: () => void;
-}) {
-  const content = (
-    <>
-      <div className="flex items-center gap-2">
-        <span
-          className={cx(
-            'num flex size-5 shrink-0 items-center justify-center rounded-full border text-[0.6875rem] font-semibold',
-            done ? 'border-itm/50 bg-itm/15 text-itm' : 'border-white/[0.12] bg-canvas text-oat-3',
-          )}
-        >
-          {done ? '✓' : step}
-        </span>
-        <span className={cx('font-semibold', done ? 'text-itm' : 'text-oat')}>{title}</span>
-      </div>
-      <span className="mt-1.5 block pl-7 leading-5 text-oat-3">{hint}</span>
-    </>
+function Stat({ term, children }: { term: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="label text-oat-3">{term}</dt>
+      <dd className="num mt-1 text-[0.9375rem] text-oat">{children}</dd>
+    </div>
   );
-
-  if (onClick) {
-    return (
-      <li>
-        <button
-          type="button"
-          onClick={onClick}
-          className="h-full w-full rounded-xl border border-white/[0.08] bg-canvas/70 p-3.5 text-left transition-all hover:border-iris/50 hover:bg-white/[0.04]"
-        >
-          {content}
-        </button>
-      </li>
-    );
-  }
-  return <li className="rounded-xl border border-white/[0.08] bg-canvas/70 p-3.5">{content}</li>;
 }
 
-function WalletControl({ chainId, blockNumber }: { chainId: number; blockNumber?: string }) {
+type Step = { title: string; hint: string; done: boolean; open?: () => void };
+
+/** The lifecycle as one numbered row: done steps tick off, the next one is lit and says what to do. */
+function Steps({ steps }: { steps: Step[] }) {
+  const current = steps.findIndex((step) => !step.done);
+  return (
+    <ol aria-label="Walk the option lifecycle" className="grid gap-x-6 lg:grid-flow-col lg:auto-cols-fr">
+      {steps.map((step, index) => {
+        const lit = index === current;
+        const body = (
+          <>
+            <span className="flex items-baseline gap-3">
+              <span className={cx('num text-[0.8125rem]', lit ? 'text-iris-2' : 'text-oat-3')}>
+                {String(index + 1).padStart(2, '0')}
+                {lit ? <span className="text-oat-3 lg:hidden"> of {String(steps.length).padStart(2, '0')}</span> : null}
+              </span>
+              <span className={cx('text-[0.9375rem] font-medium', lit ? 'text-oat' : 'text-oat-2')}>{step.title}</span>
+              {step.done ? <Badge tone="itm">Done</Badge> : null}
+            </span>
+            {lit ? <span className="mt-1.5 block max-w-[44ch] text-[0.8125rem] leading-5 text-oat-2">{step.hint}</span> : null}
+          </>
+        );
+        const frame = cx('flex h-full w-full flex-col border-t pt-3 pb-4 text-left transition-colors duration-200', lit ? 'border-iris-2' : 'border-line');
+        return (
+          <li key={step.title} aria-current={lit ? 'step' : undefined} className={lit || current === -1 ? undefined : 'max-lg:hidden'}>
+            {step.open ? (
+              <button type="button" onClick={step.open} className={cx(frame, !lit && 'hover:border-oat-3')}>
+                {body}
+              </button>
+            ) : (
+              <div className={frame}>{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function WalletControl({
+  chainId,
+  blockNumber,
+  open,
+  setOpen,
+}: {
+  chainId: number;
+  blockNumber?: string;
+  open: boolean;
+  setOpen: (open: boolean | ((open: boolean) => boolean)) => void;
+}) {
   const { address, chainId: walletChainId, status } = useConnection();
   const connectors = useConnectors();
   const connect = useConnect();
   const { mutate: disconnect } = useDisconnect();
   const { mutate: switchChain } = useSwitchChain();
-  const [open, setOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const chain = chainFor(chainId);
+  // Opened from a step or the trade panel: take focus, so leaving the menu closes it.
+  useEffect(() => {
+    if (open && !menu.current?.contains(document.activeElement)) menu.current?.querySelector('button')?.focus();
+  }, [open]);
 
   if (status === 'connected' && address) {
     const wrongChain = walletChainId !== chainId;
@@ -427,7 +316,7 @@ function WalletControl({ chainId, blockNumber }: { chainId: number; blockNumber?
       >
         {wrongChain ? (
           <Button
-            className="h-8 rounded-lg border-clamped/50 bg-clamped/10 px-3 text-xs text-clamped hover:border-clamped hover:bg-clamped/20"
+            className="h-9 border-clamped/60 text-clamped hover:border-clamped"
             onClick={() => switchChain({ chainId })}
           >
             Switch to {chain.name}
@@ -439,21 +328,20 @@ function WalletControl({ chainId, blockNumber }: { chainId: number; blockNumber?
           aria-expanded={open}
           aria-haspopup="menu"
           onClick={() => setOpen((value) => !value)}
-          className="flex h-8 items-center gap-2 rounded-lg border border-white/[0.1] bg-white/[0.03] px-3 text-xs font-medium text-oat transition-colors hover:border-white/[0.2] hover:bg-white/[0.06]"
+          className="flex h-9 items-center gap-2 rounded-full border border-line px-4 text-[0.8125rem] text-oat transition-colors duration-200 hover:border-oat-3 hover:bg-raised"
         >
           <span aria-hidden className={cx('size-1.5 rounded-full', wrongChain ? 'bg-clamped' : 'bg-itm')} />
           <span className="num">{shortAddress(address)}</span>
-          <span aria-hidden className="text-[0.625rem] text-oat-3">▾</span>
         </button>
 
         {open ? (
           <div
             role="menu"
-            className="absolute top-full right-0 z-30 mt-2 w-56 overflow-hidden rounded-xl border border-white/[0.1] bg-raised p-1.5 shadow-2xl"
+            className="absolute top-full right-0 z-30 mt-2 w-60 border border-line bg-raised p-1.5"
           >
-            <div className="border-b border-white/[0.06] px-3 py-2 text-xs">
-              <div className="text-[0.6875rem] text-oat-3">Network</div>
-              <div className="mt-0.5 flex items-center justify-between font-medium text-oat">
+            <div className="border-b border-line px-3 py-2.5 text-[0.8125rem]">
+              <div className="label text-oat-3">Network</div>
+              <div className="mt-1 flex items-center justify-between text-oat">
                 <span>{chain.name}</span>
                 {blockNumber ? <span className="num text-oat-3">#{Number(blockNumber).toLocaleString('en-US')}</span> : null}
               </div>
@@ -466,7 +354,7 @@ function WalletControl({ chainId, blockNumber }: { chainId: number; blockNumber?
                   switchChain({ chainId });
                   setOpen(false);
                 }}
-                className="mt-1 block h-9 w-full rounded-lg px-3 text-left text-xs font-medium text-clamped transition-colors hover:bg-white/[0.06]"
+                className="mt-1 block h-10 w-full px-3 text-left text-[0.8125rem] text-clamped transition-colors duration-150 hover:bg-surface"
               >
                 Switch wallet to {chain.name}
               </button>
@@ -478,7 +366,7 @@ function WalletControl({ chainId, blockNumber }: { chainId: number; blockNumber?
                 disconnect();
                 setOpen(false);
               }}
-              className="mt-1 block h-9 w-full rounded-lg px-3 text-left text-xs font-medium text-danger transition-colors hover:bg-danger/10"
+              className="mt-1 block h-10 w-full px-3 text-left text-[0.8125rem] text-oat-2 transition-colors duration-150 hover:bg-surface hover:text-oat"
             >
               Disconnect wallet
             </button>
@@ -491,7 +379,7 @@ function WalletControl({ chainId, blockNumber }: { chainId: number; blockNumber?
   const announced = connectors.filter((connector) => connector.type === 'injected' && connector.id !== 'injected');
   const offered = connectors.filter((connector) => announced.length === 0 || connector.id !== 'injected');
   const nameOf = (connector: (typeof connectors)[number]) =>
-    connector.type === 'mock' ? 'Anvil Test Account (Instant)' : connector.id === 'injected' ? 'Browser Wallet' : connector.name;
+    connector.type === 'mock' ? 'Anvil test account' : connector.id === 'injected' ? 'Browser wallet' : connector.name;
   const failure = connect.error
     ? (connect.error.name as string) === 'ProviderNotFoundError'
       ? 'No browser wallet found. Install a wallet extension, then reload.'
@@ -506,32 +394,31 @@ function WalletControl({ chainId, blockNumber }: { chainId: number; blockNumber?
       onBlur={(event) => !menu.current?.contains(event.relatedTarget) && setOpen(false)}
     >
       <Button
-        variant="primary"
-        className="h-8 w-auto rounded-lg px-3.5 text-xs"
+        className="h-9 w-auto border-oat-3 px-5 text-[0.8125rem] hover:border-oat"
         aria-expanded={open}
         aria-haspopup="menu"
         disabled={connect.isPending}
         onClick={() => setOpen((value) => !value)}
       >
-        {connect.isPending ? 'Connecting…' : 'Connect Wallet'}
+        {connect.isPending ? 'Connecting…' : 'Connect wallet'}
       </Button>
       {open ? (
         <div
           role="menu"
-          className="absolute top-full right-0 z-30 mt-2 w-64 overflow-hidden rounded-xl border border-white/[0.1] bg-raised p-1.5 shadow-2xl"
+          className="absolute top-full right-0 z-30 mt-2 w-64 border border-line bg-raised p-1.5"
         >
           {offered.map((connector) => (
             <button
               key={connector.uid}
               type="button"
               role="menuitem"
-              className="block h-10 w-full rounded-lg px-3 text-left text-[0.8125rem] font-medium text-oat transition-colors duration-150 hover:bg-white/[0.08]"
+              className="block h-10 w-full px-3 text-left text-[0.8125rem] text-oat transition-colors duration-150 hover:bg-surface"
               onClick={() => connect.mutate({ connector }, { onSuccess: () => setOpen(false) })}
             >
               {nameOf(connector)}
             </button>
           ))}
-          {failure ? <p className="mt-1 border-t border-white/[0.08] px-3 py-2 text-xs leading-5 text-danger">{failure}</p> : null}
+          {failure ? <p className="mt-1 border-t border-line px-3 py-2 text-xs leading-5 text-danger">{failure}</p> : null}
         </div>
       ) : null}
     </div>
@@ -548,17 +435,17 @@ function TxStatus({ explorerUrl }: { explorerUrl: string | null }) {
   if (state.phase === 'idle') return null;
 
   const working = state.phase === 'checking' || state.phase === 'wallet' || state.phase === 'pending';
-  const waiting = { checking: 'Simulating transaction…', wallet: 'Confirm in your wallet…', pending: 'Waiting for block…' };
+  const waiting = { checking: 'Simulating the transaction…', wallet: 'Confirm it in your wallet…', pending: 'Waiting for the block…' };
   return (
     <div
       role="status"
       aria-live="polite"
-      className="fixed right-4 bottom-4 left-4 z-40 mx-auto flex max-w-2xl flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-white/[0.12] bg-raised/95 px-4 py-3 text-[0.8125rem] shadow-2xl backdrop-blur-xl sm:right-6 sm:left-6"
+      className="fixed right-4 bottom-4 left-4 z-40 mx-auto flex max-w-2xl flex-wrap items-center gap-x-3 gap-y-1 border border-oat-3 bg-raised px-4 py-3 text-[0.8125rem] sm:right-6 sm:left-6"
     >
       <span
         aria-hidden
         className={cx(
-          'size-2.5 shrink-0 rounded-full',
+          'size-2 shrink-0 rounded-full',
           working ? 'animate-pulse bg-clamped' : state.phase === 'done' ? 'bg-itm' : 'bg-danger',
         )}
       />
@@ -595,28 +482,27 @@ function TxStatus({ explorerUrl }: { explorerUrl: string | null }) {
 function ReadFailure({ error }: { error: ApiError }) {
   return (
     <main className="mx-auto max-w-xl px-4 py-20 sm:px-6">
-      <div className="t-card p-6">
-        <h1 className="text-xl font-semibold text-oat">Could not read the pool</h1>
-        <p className="mt-3 text-sm leading-6 text-oat-2">{error.message}</p>
-        <p className="mt-3 text-xs leading-5 text-oat-3">
-          Check <code className="num text-oat">RPC_URL</code>, <code className="num text-oat">CHAIN_ID</code>,{' '}
-          <code className="num text-oat">VISE_HOOK_ADDRESS</code> and <code className="num text-oat">VISE_POOL_ID</code> in <code className="num text-oat">.env</code>.
-        </p>
-        <p className="num mt-5 border-t border-white/[0.08] pt-3 text-xs text-oat-3">{error.code} · retrying every 3 seconds</p>
-      </div>
+      <h1 className="display text-[2rem]">Could not read the pool</h1>
+      <p className="mt-4 leading-6 text-oat-2">{error.message}</p>
+      <p className="mt-3 text-[0.8125rem] leading-6 text-oat-3">
+        Check <code className="num text-oat">RPC_URL</code>, <code className="num text-oat">CHAIN_ID</code>,{' '}
+        <code className="num text-oat">VISE_HOOK_ADDRESS</code> and <code className="num text-oat">VISE_POOL_ID</code> in <code className="num text-oat">.env</code>.
+      </p>
+      <p className="label mt-6 border-t border-line pt-3 text-oat-3">{error.code} / Retrying every 3 seconds</p>
     </main>
   );
 }
 
 function Loading() {
   return (
-    <main className="mx-auto max-w-[1460px] px-4 py-5 sm:px-6 lg:px-8" aria-busy="true" aria-label="Reading the pool">
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_410px]">
-        <div className="space-y-5">
-          <Skeleton className="h-80 w-full rounded-2xl" />
-          <Skeleton className="h-64 w-full rounded-2xl" />
+    <main className={cx(SHELL, 'pt-8')} aria-busy="true" aria-label="Reading the pool">
+      <Skeleton className="h-10 w-64" />
+      <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_25.5rem]">
+        <div className="space-y-10">
+          <Skeleton className="h-72 w-full" />
+          <Skeleton className="h-56 w-full" />
         </div>
-        <Skeleton className="h-[540px] w-full rounded-2xl" />
+        <Skeleton className="h-[32rem] w-full" />
       </div>
     </main>
   );

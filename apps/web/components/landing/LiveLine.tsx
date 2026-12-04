@@ -15,7 +15,7 @@ type State = { kind: 'reading' } | { kind: 'live'; pool: PoolSummary } | { kind:
 const CHAINS: Record<number, string> = { 1: 'Ethereum', 11155111: 'Sepolia', 31337: 'Foundry', 84532: 'Base Sepolia', 1301: 'Unichain Sepolia' };
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** One ruled line of live network state under the hero. It says so when there is none. */
+/** One mono line of live network state on the hero's bottom rule. It says so when there is none. */
 export function LiveLine() {
   const [state, setState] = useState<State>({ kind: 'reading' });
 
@@ -59,16 +59,14 @@ export function LiveLine() {
         : ['Reading the network'];
 
   return (
-    <div className="border-y border-rule">
-      <p className="label mx-auto flex max-w-[90rem] flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-ink-2 sm:px-8 lg:px-12" role="status">
-        <span aria-hidden className={`size-1.5 ${pool ? 'bg-aubergine' : 'border border-ink-2'}`} />
-        {parts.map((part, index) => (
-          <span key={index} className="flex items-center gap-x-3">
-            {index > 0 ? <span aria-hidden className="hidden text-rule sm:inline">/</span> : null}
-            <span className={index === 0 ? 'text-aubergine' : undefined}>{part}</span>
-          </span>
-        ))}
-      </p>
-    </div>
+    <p className="label flex flex-wrap items-center gap-x-3 gap-y-1 text-oat-3" role="status">
+      <span aria-hidden className={`size-1.5 rounded-full ${pool ? 'bg-itm' : 'border border-oat-3'}`} />
+      {parts.map((part, index) => (
+        <span key={index} className="flex items-center gap-x-3">
+          <span className={index === 0 ? 'text-oat' : undefined}>{part}</span>
+          {index < parts.length - 1 ? <span aria-hidden className="text-oat-3/60">/</span> : null}
+        </span>
+      ))}
+    </p>
   );
 }

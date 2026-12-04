@@ -1,11 +1,101 @@
 import Link from 'next/link';
+import { Hero } from '@/components/landing/Hero';
 import { Lifecycle } from '@/components/landing/Lifecycle';
-import { LiveLine } from '@/components/landing/LiveLine';
-import { Symbol } from '@/components/landing/Symbol';
 import { Logo } from '@/components/Logo';
 
 const SHELL = 'mx-auto max-w-[90rem] px-5 sm:px-8 lg:px-12';
-const H2 = 'display text-[clamp(2.25rem,4.4vw,3.5rem)]';
+const SECTION = `${SHELL} py-20 lg:py-28`;
+const LEAD = 'mt-5 max-w-[48ch] text-[1.0625rem] leading-7 text-oat-2';
+const PILL = 'inline-flex items-center rounded-full bg-oat font-medium whitespace-nowrap text-aubergine transition-colors duration-200 hover:bg-white active:translate-y-px';
+
+/** Two lines, the first one lit. */
+function Heading({ lit, plain, className = '' }: { lit: string; plain: string; className?: string }) {
+  return (
+    <h2 className={`display text-[clamp(2rem,3.5vw,3.125rem)] ${className}`}>
+      <span className="block text-iris-2">{lit}</span>
+      <span className="block">{plain}</span>
+    </h2>
+  );
+}
+
+const DRAW = { fill: 'none', stroke: '#c4b0de', strokeWidth: 1, vectorEffect: 'non-scaling-stroke' as const };
+const Fill = ({ id }: { id: string }) => (
+  <defs>
+    <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stopColor="#f5efe5" />
+      <stop offset="1" stopColor="#9577b8" />
+    </linearGradient>
+  </defs>
+);
+
+// Who meets the range, in the order they meet it. Each drawing is the role's own diagram.
+const ROLES: { title: string; text: string[]; drawing: React.ReactNode }[] = [
+  {
+    title: 'Liquidity providers',
+    text: [
+      'Deposit a range above or below the price. Out of range it collects no swap fees; as a slot it can back one option at a time.',
+      '94% of every premium is credited to you, and the range goes back to work when the option settles.',
+    ],
+    drawing: (
+      <svg viewBox="0 0 200 140" className="h-36 w-auto" aria-hidden>
+        <Fill id="role-lp" />
+        {[38, 54, 70, 80, 70, 54, 42].map((height, bar) => (
+          <rect key={bar} x={12 + bar * 20} y={120 - height} width={14} height={height} {...DRAW} />
+        ))}
+        <rect x={152} y={86} width={14} height={34} {...DRAW} strokeDasharray="3 3" />
+        <rect x={152} y={40} width={14} height={34} fill="url(#role-lp)" />
+        <rect x={172} y={92} width={14} height={28} {...DRAW} />
+        <line x1={4} y1={120.5} x2={196} y2={120.5} {...DRAW} />
+      </svg>
+    ),
+  },
+  {
+    title: 'Option buyers',
+    text: [
+      'Pick a slot and an expiry, from two minutes to 24 hours on the test pool, and pay one premium in the quote token.',
+      'The most you can lose is known before you sign. The collateral is already locked, so nothing is liquidated.',
+    ],
+    drawing: (
+      <svg viewBox="0 0 200 140" className="h-36 w-auto" aria-hidden>
+        <Fill id="role-buyer" />
+        <polygon points="128,84 190,28 190,84" fill="url(#role-buyer)" />
+        <line x1={10} y1={84} x2={190} y2={84} {...DRAW} strokeDasharray="3 3" />
+        <line x1={110} y1={16} x2={110} y2={124} {...DRAW} strokeDasharray="3 3" />
+        <polyline points="10,100 110,100 190,28" {...DRAW} />
+        <rect x={10} y={16} width={180} height={108} {...DRAW} />
+      </svg>
+    ),
+  },
+  {
+    title: 'Keepers',
+    text: [
+      'After expiry anyone can settle an option. The price is the hook’s own time-weighted average, not the last trade.',
+      'Whoever settles collects 2% of the premium. Settlement, claims and withdrawals cannot be paused.',
+    ],
+    drawing: (
+      <svg viewBox="0 0 200 140" className="h-36 w-auto" aria-hidden>
+        <Fill id="role-keeper" />
+        <path d="M100 70 L100 14 A56 56 0 1 1 51.5 42 Z" fill="url(#role-keeper)" />
+        <circle cx={100} cy={70} r={56} {...DRAW} />
+        {Array.from({ length: 12 }, (_, hour) => {
+          const angle = (hour * Math.PI) / 6;
+          return (
+            <line
+              key={hour}
+              x1={100 + Math.sin(angle) * 62}
+              y1={70 - Math.cos(angle) * 62}
+              x2={100 + Math.sin(angle) * 68}
+              y2={70 - Math.cos(angle) * 68}
+              {...DRAW}
+            />
+          );
+        })}
+        <line x1={100} y1={70} x2={100} y2={14} {...DRAW} />
+        <line x1={100} y1={70} x2={51.5} y2={42} {...DRAW} />
+      </svg>
+    ),
+  },
+];
 
 // Every line here is a property of the deployed contract or a number measured in its test suite.
 const TERMS: [term: string, text: string][] = [
@@ -34,147 +124,153 @@ const TOOLS: [name: string, text: string][] = [
   ['vise_check_settlement', 'Whether an option has expired, and what settling pays.'],
 ];
 
-function Ledger({ rows }: { rows: [string, string][] }) {
+function Column({ title, rows, children }: { title: string; rows: [string, string][]; children?: React.ReactNode }) {
   return (
-    <dl className="border-b border-rule">
-      {rows.map(([key, text]) => (
-        <div key={key} className="grid gap-x-8 gap-y-1 border-t border-rule py-3.5 sm:grid-cols-[13.5rem_minmax(0,1fr)]">
-          <dt className="num text-[0.875rem] leading-6">{key}</dt>
-          <dd className="text-[0.9375rem] leading-6 text-ink-2">{text}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="border-t border-iris-2 pt-4">
+      <h3 className="text-[1.0625rem] font-medium">{title}</h3>
+      <dl className="mt-5 border-b border-line">
+        {rows.map(([key, text]) => (
+          <div key={key} className="border-t border-line py-3">
+            <dt className="num text-[0.875rem] text-oat">{key}</dt>
+            <dd className="mt-1 text-[0.9375rem] leading-6 text-oat-2">{text}</dd>
+          </div>
+        ))}
+      </dl>
+      {children}
+    </div>
   );
 }
 
 export default function Home() {
   return (
-    <div className="bg-oat text-aubergine">
-      <header className={`${SHELL} flex h-16 items-center justify-between`}>
-        <Link href="/" aria-label="Vise">
-          <Logo tone="light" width={112} />
-        </Link>
-        <nav aria-label="On this page" className="flex items-center gap-7">
-          <a className="label hidden hover:underline md:block" href="#lifecycle">
+    <div className="bg-canvas text-oat">
+      <header className={`${SHELL} grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-6`}>
+        <nav aria-label="On this page" className="hidden items-center gap-7 text-sm text-oat-2 md:flex">
+          <a className="transition-colors duration-200 hover:text-oat" href="#lifecycle">
             How it works
           </a>
-          <a className="label hidden hover:underline md:block" href="#terms">
-            Terms
-          </a>
-          <a className="label hidden hover:underline md:block" href="#agents">
+          <a className="transition-colors duration-200 hover:text-oat" href="#agents">
             For agents
           </a>
-          <Link className="label underline" href="/terminal">
-            Terminal
-          </Link>
+          <a className="transition-colors duration-200 hover:text-oat" href="#terms">
+            Terms
+          </a>
         </nav>
+        <Link href="/" aria-label="Vise" className="max-md:col-start-1 max-md:justify-self-start">
+          <Logo tone="dark" width={104} />
+        </Link>
+        <Link
+          href="/terminal"
+          className="col-start-3 inline-flex h-10 items-center justify-self-end rounded-full border border-oat-3 px-5 text-sm font-medium whitespace-nowrap text-oat transition-colors duration-200 hover:border-oat hover:bg-raised active:translate-y-px"
+        >
+          Open the terminal
+        </Link>
       </header>
 
       <main>
-        <section className={`${SHELL} grid items-center gap-x-16 gap-y-14 pt-10 pb-14 lg:min-h-[calc(100dvh-6.75rem)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:py-10`}>
-          <div>
-            <h1 className="display text-[clamp(3.25rem,7.4vw,6rem)]">Options from idle liquidity.</h1>
-            <p className="mt-7 max-w-[42ch] text-[clamp(1.1875rem,1.6vw,1.375rem)] leading-[1.45] text-balance text-ink-2">
-              Vise turns <span className="whitespace-nowrap">out-of-range</span> liquidity on Uniswap v4 into collateral for{' '}
-              <span className="whitespace-nowrap">fixed-premium</span> options.
-            </p>
-            <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-5">
-              <Link
-                href="/terminal"
-                className="inline-flex h-13 items-center bg-aubergine px-7 text-base font-medium text-oat transition-colors duration-200 hover:bg-aubergine-2 active:translate-y-px"
-              >
-                Open the terminal
-              </Link>
-              <a href="#lifecycle" className="text-base underline decoration-rule decoration-1 underline-offset-[0.3em] transition-colors duration-200 hover:decoration-aubergine">
-                Follow one range through its life
-              </a>
-            </div>
-          </div>
-          <Symbol />
-        </section>
-        <LiveLine />
+        <Hero />
 
-        <section id="lifecycle" className="on-dark scroll-mt-0 bg-canvas">
-          <div className={`${SHELL} py-20 lg:py-28`}>
-            <h2 className={`${H2} max-w-[16ch]`}>One range, from idle to settled.</h2>
-            <p className="mt-6 max-w-[54ch] text-[1.125rem] leading-7 text-oat-2">
-              Follow 1.00 mWETH deposited above the price, and step through what the hook does with it.
-            </p>
-            <div className="mt-14">
+        <section id="lifecycle" className="scroll-mt-8">
+          <div className={SECTION}>
+            <Heading lit="One range," plain="from idle to settled." />
+            <p className={LEAD}>Follow 1.00 mWETH deposited above the price, and step through what the hook does with it.</p>
+            <div className="mt-14 lg:mt-16">
               <Lifecycle />
             </div>
           </div>
         </section>
 
-        <section id="terms" className={`${SHELL} scroll-mt-8 py-20 lg:py-28`}>
-          <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-            <div className="self-start lg:sticky lg:top-12">
-              <h2 className={`${H2} max-w-[14ch]`}>Every term is fixed before you sign.</h2>
-              <p className="mt-6 max-w-[40ch] text-[1.125rem] leading-7 text-ink-2">
-                There is no order book and no premium that streams. The cost is one number, and the collateral is already in the pool.
-              </p>
-            </div>
-            <dl className="border-b border-rule">
-              {TERMS.map(([term, text]) => (
-                <div key={term} className="grid gap-x-8 gap-y-1 border-t border-rule py-5 sm:grid-cols-[9rem_minmax(0,1fr)]">
-                  <dt className="label pt-1.5 text-ink-2">{term}</dt>
-                  <dd className="max-w-[62ch] text-[1.0625rem] leading-7">{text}</dd>
-                </div>
+        <section className="border-y border-line bg-surface">
+          <div className={SECTION}>
+            <Heading lit="Three roles," plain="one range." />
+            <p className={LEAD}>An LP writes the option, a buyer holds it, a keeper closes it.</p>
+            <ul className="mt-14 grid gap-x-6 gap-y-14 lg:mt-16 lg:grid-cols-3">
+              {ROLES.map((role) => (
+                <li key={role.title} className="ticks px-7 pt-8 pb-8 sm:px-9 lg:pt-10 lg:pb-9">
+                  <div className="flex h-44 items-center justify-center">{role.drawing}</div>
+                  <h3 className="mt-8 text-[1.0625rem] font-medium">{role.title}</h3>
+                  {role.text.map((paragraph) => (
+                    <p key={paragraph} className="mt-3 text-[0.9375rem] leading-6 text-oat-2">
+                      {paragraph}
+                    </p>
+                  ))}
+                </li>
               ))}
-            </dl>
+            </ul>
           </div>
         </section>
 
-        <section id="agents" className="scroll-mt-8 border-t border-rule">
-          <div className={`${SHELL} py-20 lg:py-28`}>
-            <h2 className={`${H2} max-w-[16ch]`}>Agents find the pool by name.</h2>
-            <p className="mt-6 max-w-[58ch] text-[1.125rem] leading-7 text-ink-2">
-              A pool publishes where it lives as ENS text records. An agent’s own name carries its spending cap, its wallets and the token it
-              wants to be paid in. Every tool returns unsigned calldata, so keys stay with the agent.
-            </p>
-            <div className="mt-14 grid gap-x-16 gap-y-12 lg:grid-cols-2">
-              <div>
-                <h3 className="text-[1.0625rem] font-medium">ENS text records</h3>
-                <div className="mt-4">
-                  <Ledger rows={RECORDS} />
-                </div>
-              </div>
-              <div>
-                <h3 className="text-[1.0625rem] font-medium">MCP tools</h3>
-                <div className="mt-4">
-                  <Ledger rows={TOOLS} />
-                </div>
-                <p className="mt-5 text-[0.9375rem] leading-6 text-ink-2">
-                  Served over Streamable HTTP at <code className="num text-aubergine">/api/mcp</code>. The same quote is a plain{' '}
-                  <code className="num text-aubergine">POST /api/v1/quote</code>.
+        <section id="agents" className="scroll-mt-8">
+          <div className={`${SECTION} grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]`}>
+            <div>
+              <Heading lit="Agents find" plain="the pool by name." />
+              <p className={LEAD}>
+                A pool publishes where it lives as ENS text records. An agent’s own name carries its spending cap, its wallets and the token
+                it wants to be paid in. Every tool returns unsigned calldata, so keys stay with the agent.
+              </p>
+            </div>
+            <div className="grid content-start gap-x-8 gap-y-12 sm:grid-cols-2">
+              <Column title="ENS text records" rows={RECORDS} />
+              <Column title="MCP tools" rows={TOOLS}>
+                <p className="mt-4 text-[0.875rem] leading-6 text-oat-3">
+                  Served over Streamable HTTP at <code className="num text-oat-2">/api/mcp</code>. The same quote is a plain{' '}
+                  <code className="num text-oat-2">POST /api/v1/quote</code>.
                 </p>
-              </div>
+              </Column>
+            </div>
+          </div>
+        </section>
+
+        <section id="terms" className="on-paper relative scroll-mt-0 overflow-hidden bg-oat">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_48rem_34rem_at_100%_62%,rgba(149,119,184,0.42),rgba(149,119,184,0)_70%)]"
+          />
+          <div className={`${SECTION} relative`}>
+            <h2 className="display text-[clamp(2rem,3.5vw,3.125rem)]">
+              <span className="block">Every term is fixed</span>
+              <span className="block">before you sign.</span>
+            </h2>
+            <p className="mt-5 max-w-[40ch] text-[1.0625rem] leading-7 text-ink-2">
+              There is no order book and no premium that streams. The cost is one number, and the collateral is already in the pool.
+            </p>
+            <div className="mt-14 grid gap-x-10 sm:grid-cols-2 lg:mt-16 lg:pl-[16.666%]">
+              {[TERMS.slice(0, 4), TERMS.slice(4)].map((column, index) => (
+                <dl key={index} className={`border-rule sm:border-b ${index === 1 ? 'border-b' : ''}`}>
+                  {column.map(([term, text]) => (
+                    <div key={term} className="border-t border-rule py-5">
+                      <dt className="label text-ink-2">{term}</dt>
+                      <dd className="mt-2 text-[1rem] leading-7">{text}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ))}
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="on-dark bg-aubergine">
-        <div className={`${SHELL} pt-20 pb-10 lg:pt-28`}>
-          <div className="grid items-center gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-            <div>
-              <h2 className={`${H2} max-w-[18ch]`}>Walk one option from deposit to settlement.</h2>
-              <p className="mt-6 max-w-[50ch] text-[1.125rem] leading-7 text-aubergine-ink">
-                Mint test tokens, deposit a range, buy against it, move the price and settle. It takes a few minutes and a testnet wallet.
-              </p>
-              <Link
-                href="/terminal"
-                className="mt-10 inline-flex h-13 items-center bg-oat px-7 text-base font-medium text-aubergine transition-colors duration-200 hover:bg-white active:translate-y-px"
-              >
-                Open the terminal
-              </Link>
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/vise-mark-on-dark.svg" alt="" width={300} height={261} className="hidden justify-self-end lg:block" />
-          </div>
-          <div className="mt-20 flex flex-wrap items-center justify-between gap-x-10 gap-y-6 border-t border-aubergine-rule pt-6">
+      <footer className="relative overflow-hidden">
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[38rem]">
+          <div className="absolute top-36 left-1/2 h-[20rem] w-[min(62rem,74%)] -translate-x-1/2 -skew-y-[15deg] bg-iris opacity-35 blur-[80px]" />
+          {/* The wall: a lit top edge that falls off downwards and dissolves at both sides. */}
+          <div className="absolute top-36 left-1/2 h-[26rem] w-[min(62rem,84%)] -translate-x-1/2 -skew-y-[15deg] bg-[linear-gradient(to_bottom,#e4daf3_0%,#9577b8_14%,rgba(149,119,184,0.3)_46%,rgba(149,119,184,0)_78%)] [mask-image:linear-gradient(to_right,transparent,#000_18%,#000_82%,transparent)]" />
+        </div>
+        <div aria-hidden className="ticks pointer-events-none absolute inset-4 sm:inset-6" />
+        <div className={`${SHELL} relative flex min-h-[42rem] flex-col items-center pt-[21rem] sm:min-h-[44rem] sm:pt-[24rem] pb-8 text-center`}>
+          <Heading lit="Walk one option" plain="from deposit to settlement." />
+          <p className="mt-5 max-w-[46ch] text-[1.0625rem] leading-7 text-oat-2">
+            Mint test tokens, deposit a range, buy against it, move the price and settle. It takes a few minutes and a testnet wallet.
+          </p>
+          <Link href="/terminal" className={`${PILL} mt-8 h-12 px-7 text-base`}>
+            Open the terminal
+          </Link>
+          <div className="mt-auto flex w-full flex-col items-center gap-x-10 gap-y-4 pt-16 sm:flex-row sm:justify-between">
             <Logo tone="dark" width={96} />
-            <p className="label text-aubergine-ink">Testnet demo / Mock tokens / Unaudited contracts</p>
+            <p className="label text-oat-3">
+              <span className="whitespace-nowrap">Testnet demo /</span> <span className="whitespace-nowrap">Mock tokens /</span>{' '}
+              <span className="whitespace-nowrap">Unaudited contracts</span>
+            </p>
           </div>
         </div>
       </footer>

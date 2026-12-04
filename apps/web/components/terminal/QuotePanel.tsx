@@ -7,9 +7,11 @@ import { encodeFunctionData, erc20Abi, formatUnits, zeroHash } from 'viem';
 import { amount, countdown, percent, precise, price, rounded, shortAddress, tenor } from '@/lib/format';
 import type { Snapshot } from '@/lib/server';
 import { post, useTx, type ApiError, type TxStep } from './hooks';
-import { Amount, Badge, Button, Notice, Row, Segmented, Skeleton, cx } from './ui';
+import { Amount, Badge, Button, Label, Notice, Row, Segmented, Skeleton, cx } from './ui';
 
 export type Wallet = {
+  /** Opens the wallet menu. Set only while no wallet is connected. */
+  connect?: () => void;
   address: `0x${string}` | undefined;
   problem: string | null;
 };
@@ -42,13 +44,13 @@ export function QuotePanel(props: PanelProps) {
   const { snapshot, slot, wallet } = props;
   if (!slot) {
     return (
-      <div className="py-2">
-        <h2 className="text-sm font-semibold text-oat">No option slots yet</h2>
-        <p className="mt-1.5 text-xs leading-5 text-oat-2">
+      <div>
+        <h2 className="display text-[1.5rem]">No option slots yet</h2>
+        <p className="mt-2 leading-6 text-oat-2">
           Deposit out-of-range liquidity above or below spot to create the first option slot in this pool.
         </p>
-        <Button variant="primary" className="mt-4" onClick={props.onDeposit}>
-          Provide LP Liquidity
+        <Button variant="primary" className="mt-5" onClick={props.onDeposit}>
+          Provide liquidity
         </Button>
       </div>
     );
@@ -64,13 +66,10 @@ export function QuotePanel(props: PanelProps) {
       ) : slot.status === 'LOCKED' && option ? (
         <ActiveOption snapshot={snapshot} slot={slot} option={option} wallet={wallet} now={props.now} onSelectSlot={props.onSelectSlot} />
       ) : slot.status === 'IN_RANGE' ? (
-        <div className="py-1">
-          <div className="flex items-center gap-2">
-            <span className="num text-sm font-semibold text-oat">Slot #{slot.id}</span>
-            <Badge tone="neutral">In range</Badge>
-          </div>
-          <p className="mt-2.5 text-xs leading-5 text-oat-2">
-            Spot price is currently inside this slot&apos;s range, so it cannot back an option. It earns standard Uniswap swap fees until price leaves the range.
+        <div>
+          <PanelTitle title={`Slot ${slot.id}`} aside="In range" />
+          <p className="mt-3 leading-6 text-oat-2">
+            The spot price is inside this slot&apos;s range, so it cannot back an option. It earns ordinary Uniswap swap fees until the price leaves the range.
           </p>
         </div>
       ) : (
@@ -165,64 +164,42 @@ function BuyOption({ snapshot, slot, account, wallet, duration, onDuration, onOp
     return premiumNum < qty ? slot.strikePrice * (1 - premiumNum / qty) : null;
   }, [premiumNum, slot.collateral, slot.strikePrice, isCall]);
 
+  const collateralText = slot.collateral ? `${size(slot.collateral.amount, slot.collateral.token)} ${slot.collateral.token.symbol}` : 'n/a';
+
   return (
     <div>
-      {/* Clean Header + Upfront Cost directly on the card surface (no nested box fatigue) */}
-      <div className="border-b border-white/[0.06] pb-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Badge tone={isCall ? 'call' : 'put'}>{isCall ? '↑ CALL' : '↓ PUT'}</Badge>
-            <span className="num text-sm font-semibold text-oat">
-              Strike {price(slot.strikePrice)} <span className="font-normal text-oat-3">{unit}</span>
-            </span>
-          </div>
-          <span className="num text-xs text-oat-3">Slot #{slot.id}</span>
-        </div>
+      <PanelTitle title={`${kindName(slot.optionType)} at ${price(slot.strikePrice)}`} unit={unit} aside={`Slot ${slot.id}`} />
 
-        <div className="mt-4 flex items-end justify-between gap-3" aria-live="polite">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-oat-3">Upfront Cost</span>
-              <span className="text-[0.6875rem] font-medium text-itm">· No liquidation</span>
-            </div>
-            <p className="num mt-1 flex items-baseline gap-x-2 text-[2.125rem] leading-none font-semibold tracking-[-0.03em] text-oat">
-              {premiumText ?? (quote.isError ? <span className="text-oat-3">n/a</span> : <Skeleton className="h-8 w-28" />)}
-              <span className="text-xs font-medium tracking-normal text-oat-3">{unit}</span>
-            </p>
-          </div>
-
+      <div className="mt-5" aria-live="polite">
+        <Label>Premium, paid once</Label>
+        <p className="num mt-2 flex items-baseline gap-x-2.5 text-[3rem] leading-none tracking-[-0.03em] text-oat">
+          {premiumText ?? (quote.isError ? <span className="text-oat-3">n/a</span> : <Skeleton className="h-11 w-36" />)}
+          <span className="text-[0.9375rem] tracking-normal text-oat-3">{unit}</span>
+        </p>
+        <p className="mt-3 text-[0.8125rem] leading-5 text-oat-2">
+          The most you can lose. Nothing is liquidated.
           {breakeven !== null ? (
-            <div className="text-right">
-              <span className="block text-[0.6875rem] font-semibold uppercase tracking-wider text-oat-3">Breakeven</span>
-              <span className="num mt-1 block text-sm font-semibold text-oat">
-                {price(breakeven)} <span className="font-normal text-oat-3">{unit}</span>
+            <>
+              {' '}
+              Breakeven at{' '}
+              <span className="num text-oat">
+                {price(breakeven)} <span className="text-oat-3">{unit}</span>
               </span>
-            </div>
+              .
+            </>
           ) : null}
-        </div>
+        </p>
       </div>
 
-      {quote.isError ? (
-        <div className="mt-3.5">
+      {quote.isError && !pool.paused ? (
+        <div className="mt-4">
           <Notice tone="error">{quote.error.message}</Notice>
         </div>
       ) : null}
 
-      {/* Single Recessed Canvas Panel: Interactive P&L Curve + Custom Slider */}
-      <PayoffSimulator
-        slot={slot}
-        spotPrice={pool.spotPrice}
-        quoteSymbol={unit}
-        baseSymbol={pool.base.symbol}
-        premium={premiumNum ?? 0}
-        movePct={movePct}
-        onMovePct={setMovePct}
-      />
-
-      {/* Duration selector */}
-      <div className="mt-4">
-        <div className="mb-1.5 flex items-baseline justify-between">
-          <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-oat-3">Expiry Duration</span>
+      <div className="mt-6">
+        <div className="mb-2 flex items-baseline justify-between">
+          <Label>Expires in</Label>
           <span className="num text-xs text-oat-2">{tenor(duration)}</span>
         </div>
         <Segmented
@@ -233,92 +210,84 @@ function BuyOption({ snapshot, slot, account, wallet, duration, onDuration, onOp
         />
       </div>
 
-      {/* Payout currency selector for Calls */}
       {isCall ? (
-        <div className="mt-3.5">
-          <span className="mb-1.5 block text-[0.6875rem] font-semibold uppercase tracking-wider text-oat-3">
-            Payout Currency (if ITM)
-          </span>
+        <div className="mt-5">
+          <Label className="mb-2">Paid out in, if in the money</Label>
           <Segmented
             label="Payout token"
             value={payoutInQuote ? 'quote' : 'base'}
             onChange={(value) => setPayoutInQuote(value === 'quote')}
             options={[
-              { value: 'quote', label: `${pool.quote.symbol} (quote)` },
-              { value: 'base', label: `${pool.base.symbol} (base)` },
+              { value: 'quote', label: pool.quote.symbol },
+              { value: 'base', label: pool.base.symbol },
             ]}
           />
         </div>
       ) : null}
 
-      {/* Clean Hairline Details Accordion (no extra box border) */}
-      <details className="mt-4 border-t border-white/[0.06] pt-3 text-xs text-oat-3">
-        <summary className="flex items-center justify-between font-medium text-oat-2 transition-colors hover:text-oat">
-          <span>Collateral &amp; fee split</span>
-          <span className="num text-oat-3">
-            {slot.collateral ? `${size(slot.collateral.amount, slot.collateral.token)} ${slot.collateral.token.symbol}` : ''} ▾
-          </span>
-        </summary>
-        <dl className="mt-2.5 space-y-1.5">
-          <div className="flex justify-between">
-            <dt>Locked collateral</dt>
-            <dd className="num text-oat-2">
-              {slot.collateral ? `${size(slot.collateral.amount, slot.collateral.token)} ${slot.collateral.token.symbol}` : 'n/a'}
-            </dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>Max cost (1% slippage cap)</dt>
-            <dd className="num text-oat-2">{q ? `${exact(q.maxPremiumQuote)} ${unit}` : 'n/a'}</dd>
-          </div>
-          {q ? (
-            <>
-              <div className="flex justify-between">
-                <dt>LP yield share (94%)</dt>
-                <dd className="num text-oat-2">{exact(q.premium.lpShare94)} {unit}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt>Protocol (4%) + Keeper (2%)</dt>
-                <dd className="num text-oat-2">
-                  {exact(String(BigInt(q.premium.protocolFee4) + BigInt(q.premium.keeperBounty2)))} {unit}
-                </dd>
-              </div>
-            </>
-          ) : null}
-        </dl>
-      </details>
-
-      {blocked ? (
-        <div className="mt-3.5 space-y-2">
+      {blocked && !wallet.connect ? (
+        <div className="mt-5 space-y-2.5">
           <Notice tone={wallet.problem ? 'info' : 'warn'}>{blocked}</Notice>
           {short && onOpenTestnet ? (
             <Button className="w-full" onClick={onOpenTestnet}>
-              Open Testnet Faucet to Mint {unit}
+              Mint {unit} in the Testnet tab
             </Button>
           ) : null}
         </div>
       ) : null}
 
-      {/* Hardware-Style Primary CTA */}
-      <button
-        type="button"
-        disabled={!q || !account || blocked !== null || busy}
-        onClick={buy}
-        className="group mt-4 flex h-12 w-full items-center justify-between rounded-xl bg-oat pr-2 pl-4 text-sm font-semibold text-[#181122] shadow-[0_0_24px_-6px_rgba(244,242,238,0.32)] transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] hover:bg-white active:scale-[0.985] disabled:cursor-not-allowed disabled:border disabled:border-white/[0.08] disabled:bg-white/[0.04] disabled:text-oat-2/75 disabled:shadow-none disabled:active:scale-100"
+      <Button
+        variant="primary"
+        className="mt-5"
+        disabled={!wallet.connect && (!q || !account || blocked !== null || busy)}
+        onClick={wallet.connect ?? buy}
       >
-        <span>
-          {busy
-            ? 'Confirming transaction…'
-            : premiumText
-              ? `Buy ${kindName(slot.optionType)} · ${premiumText} ${unit}`
-              : 'Loading quote…'}
-        </span>
-        <span
-          aria-hidden
-          className="flex size-8 items-center justify-center rounded-lg bg-[#181122]/10 text-base transition-transform duration-200 group-hover:translate-x-0.5 group-disabled:bg-white/[0.06]"
-        >
-          →
-        </span>
-      </button>
+        {wallet.connect ? `Connect a wallet to buy this ${kindName(slot.optionType)}` : busy ? 'Confirming the transaction…' : premiumText ? `Buy ${kindName(slot.optionType)} for ${premiumText} ${unit}` : quote.isError ? 'No quote available' : 'Reading the quote…'}
+      </Button>
+      <PayoffSimulator
+        slot={slot}
+        spotPrice={pool.spotPrice}
+        quoteSymbol={unit}
+        premium={premiumNum ?? 0}
+        movePct={movePct}
+        onMovePct={setMovePct}
+      />
+
+      <details className="group mt-5 border-t border-line text-[0.8125rem]">
+        <summary className="flex h-10 items-center justify-between text-oat-2 transition-colors duration-200 hover:text-oat">
+          <span>Collateral and fee split</span>
+          <span className="label text-oat-3 group-open:hidden">Show</span>
+          <span className="label hidden text-oat-3 group-open:inline">Hide</span>
+        </summary>
+        <dl>
+          <Row label="Locked collateral">{collateralText}</Row>
+          <Row label="Most you can pay, with 1% slippage">{q ? `${exact(q.maxPremiumQuote)} ${unit}` : 'n/a'}</Row>
+          {q ? (
+            <>
+              <Row label="To the LP, 94%">
+                {exact(q.premium.lpShare94)} {unit}
+              </Row>
+              <Row label="Protocol 4% and keeper 2%">
+                {exact(String(BigInt(q.premium.protocolFee4) + BigInt(q.premium.keeperBounty2)))} {unit}
+              </Row>
+            </>
+          ) : null}
+        </dl>
+      </details>
+
+    </div>
+  );
+}
+
+/** The panel's heading: what is selected, in the display serif, with its slot or state beside it. */
+function PanelTitle({ title, unit, aside }: { title: string; unit?: string; aside?: React.ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <h2 className="display text-[1.5rem] tracking-[-0.015em]">
+        {title}
+        {unit ? <span className="num ml-2 text-[0.8125rem] tracking-normal text-oat-3">{unit}</span> : null}
+      </h2>
+      {aside ? <span className="label shrink-0 text-oat-3">{aside}</span> : null}
     </div>
   );
 }
@@ -328,7 +297,6 @@ function PayoffSimulator({
   slot,
   spotPrice,
   quoteSymbol,
-  baseSymbol,
   premium,
   movePct,
   onMovePct,
@@ -336,7 +304,6 @@ function PayoffSimulator({
   slot: Slot;
   spotPrice: number;
   quoteSymbol: string;
-  baseSymbol: string;
   premium: number;
   movePct: number;
   onMovePct: (pct: number) => void;
@@ -377,6 +344,7 @@ function PayoffSimulator({
     return { W, H, path, areaPath, zeroY, strikeX, spotX, xOf, yOf };
   }, [slot, spotPrice, premium]);
 
+  const at = (x: number) => `${(x / chart.W) * 100}%`;
   const cursorX = chart.xOf(Math.min(Math.max(movePct, MIN_PCT), MAX_PCT));
   const cursorY = chart.yOf(netProfit);
   const clipAbove = `${uid}-above`;
@@ -384,112 +352,100 @@ function PayoffSimulator({
   const gradFill = `${uid}-grad`;
 
   return (
-    <div className="mt-4 rounded-xl border border-white/[0.06] bg-canvas/75 p-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-oat-3">P&amp;L Simulator at Expiry</span>
-        {multiple >= 1.1 ? (
-          <span className="num rounded-full bg-itm/15 px-2 py-0.5 text-[0.6875rem] font-bold text-itm">
-            {multiple.toFixed(1)}x return
-          </span>
-        ) : (
-          <span className="text-[0.6875rem] text-oat-3">Max loss capped</span>
-        )}
+    <div className="mt-6 border-t border-line pt-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <Label>Payoff at expiry</Label>
+        {multiple >= 1.1 ? <span className="num text-xs text-itm">{multiple.toFixed(1)}x the premium</span> : null}
       </div>
 
-      <svg viewBox={`0 0 ${chart.W} ${chart.H}`} className="mt-2 h-[68px] w-full overflow-visible" aria-hidden>
-        <defs>
-          <clipPath id={clipAbove}>
-            <rect x={0} y={0} width={chart.W} height={Math.max(0, chart.zeroY)} />
-          </clipPath>
-          <clipPath id={clipBelow}>
-            <rect x={0} y={chart.zeroY} width={chart.W} height={Math.max(0, chart.H - chart.zeroY + 4)} />
-          </clipPath>
-          <linearGradient id={gradFill} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#34d399" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="#34d399" stopOpacity="0.0" />
-          </linearGradient>
-        </defs>
-
-        {/* Zero breakeven dashed baseline */}
-        <line
-          x1={0}
-          y1={chart.zeroY}
-          x2={chart.W}
-          y2={chart.zeroY}
-          stroke="rgba(255,255,255,0.1)"
-          strokeDasharray="3 3"
-          strokeWidth={1}
-        />
-
-        {/* Spot vertical marker + micro label */}
-        <line x1={chart.spotX} y1={12} x2={chart.spotX} y2={chart.H - 4} stroke="rgba(255,255,255,0.14)" strokeWidth={1} />
-        <text x={chart.spotX} y={9} textAnchor="middle" fill="rgba(173,181,198,0.65)" fontSize="8" fontFamily="var(--font-terminal-sans)">
+      {/* Inset by the slider thumb's radius, so the dot sits over the thumb at every value. */}
+      <div aria-hidden className="relative mx-[7px] mt-5 h-[72px]">
+        <span className="num absolute -top-4 -translate-x-1/2 text-[0.6875rem] leading-none text-oat-3" style={{ left: at(chart.spotX) }}>
           Spot
-        </text>
+        </span>
+        {chart.strikeX !== null && Math.abs(chart.strikeX - chart.spotX) > 30 ? (
+          <span className="num absolute -top-4 -translate-x-1/2 text-[0.6875rem] leading-none text-oat-2" style={{ left: at(chart.strikeX) }}>
+            Strike
+          </span>
+        ) : null}
+        <svg viewBox={`0 0 ${chart.W} ${chart.H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
+          <defs>
+            <clipPath id={clipAbove}>
+              <rect x={0} y={0} width={chart.W} height={Math.max(0, chart.zeroY)} />
+            </clipPath>
+            <clipPath id={clipBelow}>
+              <rect x={0} y={chart.zeroY} width={chart.W} height={Math.max(0, chart.H - chart.zeroY + 4)} />
+            </clipPath>
+            <linearGradient id={gradFill} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#45c398" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#45c398" stopOpacity="0" />
+            </linearGradient>
+          </defs>
 
-        {/* Strike vertical marker */}
-        {chart.strikeX !== null && Math.abs(chart.strikeX - chart.spotX) > 22 ? (
-          <>
+          {/* Zero breakeven dashed baseline */}
+          <line
+            x1={0}
+            y1={chart.zeroY}
+            x2={chart.W}
+            y2={chart.zeroY}
+            stroke="#262a32"
+            strokeDasharray="3 3"
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+          />
+
+          {/* Spot vertical marker */}
+          <line x1={chart.spotX} y1={0} x2={chart.spotX} y2={chart.H - 4} stroke="#3a3f48" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+
+          {/* Strike vertical marker */}
+          {chart.strikeX !== null && Math.abs(chart.strikeX - chart.spotX) > 30 ? (
             <line
               x1={chart.strikeX}
-              y1={12}
+              y1={0}
               x2={chart.strikeX}
               y2={chart.H - 4}
-              stroke="rgba(182,149,219,0.35)"
+              stroke="#8d8880"
               strokeDasharray="2 2"
               strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
             />
-            <text
-              x={chart.strikeX}
-              y={9}
-              textAnchor="middle"
-              fill="rgba(197,169,232,0.8)"
-              fontSize="8"
-              fontFamily="var(--font-terminal-sans)"
-            >
-              Strike
-            </text>
-          </>
-        ) : null}
+          ) : null}
 
-        {/* Shaded green profit zone (above breakeven only) */}
-        <path d={chart.areaPath} fill={`url(#${gradFill})`} clipPath={`url(#${clipAbove})`} />
+          {/* Shaded green profit zone (above breakeven only) */}
+          <path d={chart.areaPath} fill={`url(#${gradFill})`} clipPath={`url(#${clipAbove})`} />
 
-        {/* Muted slate loss segment (below breakeven) */}
-        <path
-          d={chart.path}
-          fill="none"
-          stroke="#64748b"
-          strokeWidth={1.75}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          clipPath={`url(#${clipBelow})`}
+          {/* Muted slate loss segment (below breakeven) */}
+          <path
+            d={chart.path}
+            fill="none"
+            stroke="#8995a6"
+            strokeWidth={1.75}
+            vectorEffect="non-scaling-stroke"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            clipPath={`url(#${clipBelow})`}
+          />
+
+          {/* Vivid emerald profit segment (above breakeven) */}
+          <path
+            d={chart.path}
+            fill="none"
+            stroke="#45c398"
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            clipPath={`url(#${clipAbove})`}
+          />
+
+        </svg>
+        <span
+          className={cx('absolute size-[11px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface', profitable ? 'bg-itm' : 'bg-tick')}
+          style={{ left: at(cursorX), top: `${(cursorY / chart.H) * 100}%` }}
         />
+      </div>
 
-        {/* Vivid emerald profit segment (above breakeven) */}
-        <path
-          d={chart.path}
-          fill="none"
-          stroke="#34d399"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          clipPath={`url(#${clipAbove})`}
-        />
-
-        {/* Interactive target dot */}
-        <circle
-          cx={cursorX}
-          cy={cursorY}
-          r={4.5}
-          fill={profitable ? '#34d399' : '#94a3b8'}
-          stroke="#08090d"
-          strokeWidth={1.75}
-        />
-      </svg>
-
-      {/* Custom styled sleek slider */}
-      <div className="mt-1.5">
+      <div className="mt-1">
         <input
           type="range"
           min={MIN_PCT}
@@ -502,22 +458,15 @@ function PayoffSimulator({
         />
       </div>
 
-      {/* Simulated Outcome Readout */}
-      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-xs">
-        <div>
-          <span className="text-oat-3">At </span>
-          <span className="num font-semibold text-oat">{price(targetPrice, 0)}</span>
-          <span className={cx('num ml-1 text-[0.6875rem]', movePct >= 0 ? 'text-itm' : 'text-clamped')}>
-            ({movePct >= 0 ? `+${movePct}%` : `−${Math.abs(movePct)}%`})
-          </span>
-        </div>
-        <div className="text-right">
-          <span className="text-oat-3">Net P&amp;L </span>
-          <span className={cx('num font-semibold', profitable ? 'text-itm' : 'text-oat-2')}>
-            {netProfit >= 0 ? `+${price(netProfit)}` : `−${price(Math.abs(netProfit))}`} {quoteSymbol}
-          </span>
-        </div>
-      </div>
+      <p className="mt-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[0.8125rem] text-oat-2">
+        <span>
+          If the price settles at <span className="num text-oat">{price(targetPrice, 0)}</span>{' '}
+          <span className="num text-oat-3">{movePct >= 0 ? `+${movePct}%` : `−${Math.abs(movePct)}%`}</span>
+        </span>
+        <span className={cx('num', profitable ? 'text-itm' : 'text-oat')}>
+          {netProfit >= 0 ? `+${price(netProfit)}` : `−${price(Math.abs(netProfit))}`} <span className="text-oat-3">{quoteSymbol}</span>
+        </span>
+      </p>
     </div>
   );
 }
@@ -561,48 +510,36 @@ function ActiveOption({
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Badge tone={isCall ? 'call' : 'put'}>{isCall ? '↑ CALL' : '↓ PUT'}</Badge>
-          <span className="num text-sm font-semibold text-oat">Option #{option.id}</span>
-        </div>
-        <Badge tone={inTheMoney ? 'itm' : settleable ? 'clamped' : 'neutral'}>
-          {inTheMoney ? 'In the money' : settleable ? 'Ready to settle' : 'Out of the money'}
-        </Badge>
-      </div>
+      <PanelTitle
+        title={`${isCall ? 'Call' : 'Put'} option ${option.id}`}
+        aside={
+          <Badge tone={inTheMoney ? 'itm' : settleable ? 'clamped' : 'neutral'}>
+            {inTheMoney ? 'In the money' : settleable ? 'Ready to settle' : 'Out of the money'}
+          </Badge>
+        }
+      />
 
-      {/* Countdown + Progress Bar */}
-      <div className="mt-3.5 rounded-xl border border-white/[0.06] bg-canvas/75 p-4">
-        <div className="flex items-center justify-between">
-          <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-oat-3">
-            {left > 0 ? 'Time Remaining' : 'Status'}
-          </span>
-          {isBuyer ? <Badge tone="oat">Your Option</Badge> : <span className="num text-xs text-oat-3">Slot #{slot.id}</span>}
+      <div className="mt-5">
+        <div className="flex items-baseline justify-between">
+          <Label>{left > 0 ? 'Time to expiry' : 'Expired'}</Label>
+          {isBuyer ? <Badge tone="oat">Yours</Badge> : <span className="label text-oat-3">Slot {slot.id}</span>}
         </div>
-        <p
-          className={cx('num mt-2 text-[2.125rem] leading-none font-semibold tracking-[-0.03em]', settleable ? 'text-clamped' : 'text-oat')}
-          role="timer"
-        >
+        <p className={cx('num mt-2 text-[3rem] leading-none tracking-[-0.03em]', settleable ? 'text-clamped' : 'text-oat')} role="timer">
           {countdown(left)}
         </p>
-
-        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]" aria-hidden>
-          <div
-            className={cx('h-full rounded-full transition-all duration-500', inTheMoney ? 'bg-itm' : 'bg-clamped')}
-            style={{ width: `${100 - progressPct}%` }}
-          />
+        <div className="mt-4 h-px w-full bg-line" aria-hidden>
+          <div className={cx('h-[3px] -translate-y-px transition-[width] duration-500', inTheMoney ? 'bg-itm' : 'bg-clamped')} style={{ width: `${100 - progressPct}%` }} />
         </div>
-
-        <p className="mt-2.5 text-xs text-oat-2">
+        <p className="mt-4 text-[0.8125rem] leading-5 text-oat-2">
           {left > 0
-            ? 'Use "Shock spot" in the Strike Map to test ITM payoff live.'
+            ? 'Move the spot price from the Testnet tab to see the payoff change.'
             : settleable
-              ? 'Expired! Settle now to distribute payout and earn the keeper bounty.'
-              : 'Expired. Waiting for next block…'}
+              ? 'Settle now to pay out the option and collect the keeper bounty.'
+              : 'Expired. Waiting for the next block.'}
         </p>
       </div>
 
-      <dl className="mt-3.5">
+      <dl className="mt-5 border-b border-line">
         <Row label="Strike price">
           <Amount value={price(option.strikePrice)} unit={pool.quote.symbol} />
         </Row>
@@ -631,13 +568,13 @@ function ActiveOption({
         </div>
       ) : null}
 
-      <Button variant="primary" className="mt-4" disabled={!settleable || wallet.problem !== null || busy} onClick={settle}>
-        {settleable ? `Settle Option #${option.id}` : `Settle available in ${countdown(left)}`}
+      <Button variant="primary" className="mt-5" disabled={!settleable || wallet.problem !== null || busy} onClick={settle}>
+        {settleable ? `Settle option ${option.id}` : `Settle opens in ${countdown(left)}`}
       </Button>
 
-      <div className="mt-2.5 flex items-center justify-between text-xs text-oat-3">
+      <div className="mt-4 flex items-center justify-between text-[0.8125rem] text-oat-3">
         <span>
-          Keeper bounty:{' '}
+          Keeper bounty{' '}
           <span className="num text-oat-2">
             {precise(option.keeperBounty, pool.quote.decimals)} {pool.quote.symbol}
           </span>
@@ -646,9 +583,9 @@ function ActiveOption({
           <button
             type="button"
             onClick={() => onSelectSlot(nextAvailable.id)}
-            className="font-medium text-[#d7c6ec] hover:text-oat"
+            className="text-oat underline decoration-oat-3 hover:decoration-oat"
           >
-            Browse open strikes →
+            See open strikes
           </button>
         ) : null}
       </div>
@@ -660,25 +597,27 @@ function ClosedSlot({ snapshot, slot }: { snapshot: Snapshot; slot: Slot }) {
   const { pool, options, activity } = snapshot;
   const last = options.findLast((option) => option.slotId === slot.id);
   const settled = last ? activity.find((entry) => entry.event === 'OptionSettled' && String(entry.args.optionId) === String(last.id)) : undefined;
+  const withdrawn = activity.some((entry) => entry.event === 'SlotWithdrawn' && String(entry.args.slotId) === String(slot.id));
+  const swapped = last ? activity.find((entry) => entry.event === 'SettlementSwapped' && String(entry.args.optionId) === String(last.id)) : undefined;
   const token = last?.collateral.token;
   return (
-    <div className="py-1">
-      <div className="flex items-center gap-2">
-        <span className="num text-sm font-semibold text-oat">Slot #{slot.id}</span>
-        <Badge tone="neutral">Closed</Badge>
-      </div>
+    <div>
+      <PanelTitle title={`Slot ${slot.id}`} aside="Closed" />
       {last && last.status === 'SETTLED_ITM' ? (
         <>
-          <p className="mt-2.5 text-xs leading-5 text-oat-2">
-            Option #{last.id} expired <span className="text-itm">in the money</span> and settled. The buyer was paid from collateral; the remainder is claimable by the LP.
+          <p className="mt-3 leading-6 text-oat-2">
+            Option {last.id} expired <span className="text-itm">in the money</span> and settled. The buyer was paid from collateral; the remainder is claimable by the LP.
           </p>
-          <dl className="mt-3">
+          <dl className="mt-4 border-b border-line">
             <Row label="Strike">
               <Amount value={price(last.strikePrice)} unit={pool.quote.symbol} />
             </Row>
             {settled && token ? (
               <>
-                <Row label="Buyer received">
+                <Row
+                  label="Buyer received"
+                  note={swapped ? `${size(String(swapped.args.baseSold), token)} ${token.symbol} of it paid as ${size(String(swapped.args.quoteOut), pool.quote)} ${pool.quote.symbol}` : undefined}
+                >
                   <Amount value={size(String(settled.args.buyerPayoff), token)} unit={token.symbol} />
                 </Row>
                 <Row label="Released to LP">
@@ -688,8 +627,12 @@ function ClosedSlot({ snapshot, slot }: { snapshot: Snapshot; slot: Slot }) {
             ) : null}
           </dl>
         </>
+      ) : last && last.status === 'SETTLED_OTM' && !withdrawn ? (
+        <p className="mt-3 leading-6 text-oat-2">
+          Option {last.id} expired out of the money, but spot had moved into or across the range, so the collateral could not go back on the curve. It is claimable by the LP.
+        </p>
       ) : (
-        <p className="mt-2.5 text-xs leading-5 text-oat-2">Its LP withdrew this slot. Pick another strike above or deposit a new slot.</p>
+        <p className="mt-3 leading-6 text-oat-2">Its LP withdrew this slot. Pick another strike or deposit a new slot.</p>
       )}
     </div>
   );
@@ -698,16 +641,15 @@ function ClosedSlot({ snapshot, slot }: { snapshot: Snapshot; slot: Slot }) {
 function Withdraw({ slot, snapshot, wallet }: { slot: Slot; snapshot: Snapshot; wallet: Wallet }) {
   const { run, busy } = useTx();
   return (
-    <details className="mt-3.5 border-t border-white/[0.06] pt-3 text-xs">
-      <summary className="flex items-center justify-between font-medium text-oat-2 transition-colors hover:text-oat">
-        <span>Manage your LP slot #{slot.id}</span>
-        <span className="text-oat-3">Owner ▾</span>
+    <details className="group mt-5 border-y border-line text-[0.8125rem]">
+      <summary className="flex h-10 items-center justify-between text-oat-2 transition-colors duration-200 hover:text-oat">
+        <span>You own slot {slot.id}</span>
+        <span className="label text-oat-3 group-open:hidden">Manage</span>
+        <span className="label hidden text-oat-3 group-open:inline">Hide</span>
       </summary>
-      <p className="mt-2 leading-5 text-oat-3">
-        Withdrawing returns this slot&apos;s collateral and any accrued swap fees directly to your wallet.
-      </p>
+      <p className="leading-5 text-oat-3">Withdrawing returns this slot&apos;s collateral and any accrued swap fees to your wallet.</p>
       <Button
-        className="mt-3 w-full"
+        className="my-3 w-full"
         disabled={wallet.problem !== null || busy}
         onClick={() =>
           run([
@@ -719,7 +661,7 @@ function Withdraw({ slot, snapshot, wallet }: { slot: Slot; snapshot: Snapshot; 
           ])
         }
       >
-        Withdraw Slot #{slot.id}
+        Withdraw slot {slot.id}
       </Button>
     </details>
   );

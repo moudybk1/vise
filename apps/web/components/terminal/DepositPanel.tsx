@@ -7,7 +7,7 @@ import { amount, parseAmount, percent, price } from '@/lib/format';
 import type { Snapshot } from '@/lib/server';
 import { useTx, type TxStep } from './hooks';
 import type { Wallet } from './QuotePanel';
-import { Amount, Badge, Button, Notice, Row, Segmented } from './ui';
+import { Amount, Button, Label, Notice, Row, Segmented } from './ui';
 
 type Props = {
   snapshot: Snapshot;
@@ -58,7 +58,7 @@ export function DepositPanel({ snapshot, account, wallet, onCreated }: Props) {
         : notional! < BigInt(pool.minSlotNotional)
           ? `Minimum slot size is ${amount(pool.minSlotNotional, pool.quote.decimals)} ${pool.quote.symbol} notional.`
           : held && BigInt(held.balance) < raw
-            ? `Your wallet holds ${amount(held.balance, token.decimals, 4)} ${token.symbol}. Mint more in Testnet.`
+            ? `Your wallet holds ${amount(held.balance, token.decimals, 4)} ${token.symbol}. Mint more in the Testnet tab.`
             : null;
 
   const blocked = pool.paused ? 'New deposits are paused by the guardian.' : wallet.problem;
@@ -111,7 +111,8 @@ export function DepositPanel({ snapshot, account, wallet, onCreated }: Props) {
   const low = Math.min(...edges);
   const high = Math.max(...edges);
   const field =
-    'num h-11 w-full rounded-xl border border-white/[0.1] bg-canvas/80 px-3.5 pr-20 text-sm text-oat placeholder:text-oat-3 transition-colors focus:border-iris/60 focus:outline-none';
+    'num h-11 w-full border border-line bg-canvas px-3.5 pr-20 text-[0.9375rem] text-oat transition-colors duration-200 placeholder:text-oat-3 hover:border-oat-3 focus:border-iris-2 focus:outline-none aria-invalid:border-danger';
+  const chip = 'num text-xs text-oat-3 underline decoration-line transition-colors duration-150 hover:text-oat hover:decoration-oat-3';
   const offsets = kind === 'CALL' ? CALL_OFFSETS : PUT_OFFSETS;
 
   return (
@@ -121,46 +122,43 @@ export function DepositPanel({ snapshot, account, wallet, onCreated }: Props) {
         void deposit();
       }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-oat">Create Option Slot</span>
-        <Badge tone="itm">94% LP yield</Badge>
-      </div>
-      <p className="mt-1.5 text-xs leading-5 text-oat-3">
-        Deposit single-sided out-of-range liquidity to underwrite options and earn upfront premiums on idle capital.
+      <h2 className="display text-[1.5rem] tracking-[-0.015em]">Deposit a range as a slot</h2>
+      <p className="mt-2 text-[0.8125rem] leading-5 text-oat-2">
+        One token, out of range. When someone buys an option against it, 94% of the premium is yours.
       </p>
 
-      <div className="mt-4">
-        <span className="mb-1.5 block text-[0.6875rem] font-semibold uppercase tracking-wider text-oat-3">Option Side</span>
+      <div className="mt-6">
+        <Label className="mb-2">Backs a</Label>
         <Segmented
           label="Slot side"
           value={kind}
           onChange={pickKind}
           options={[
-            { value: 'CALL', label: `↑ Call (${pool.base.symbol})` },
-            { value: 'PUT', label: `↓ Put (${pool.quote.symbol})` },
+            { value: 'CALL', label: `Call, in ${pool.base.symbol}` },
+            { value: 'PUT', label: `Put, in ${pool.quote.symbol}` },
           ]}
         />
       </div>
 
       {/* Strike input + quick offset pills */}
-      <div className="mt-4 flex items-center justify-between gap-2">
-        <label htmlFor={strikeId} className="text-[0.6875rem] font-semibold uppercase tracking-wider text-oat-3">
-          Strike Price
+      <div className="mt-6 flex items-baseline justify-between gap-2">
+        <label htmlFor={strikeId} className="label text-oat-3">
+          Strike price
         </label>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-3">
           {offsets.map((pct) => (
             <button
               key={pct}
               type="button"
               onClick={() => applyOffset(pct)}
-              className="num rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[0.6875rem] text-oat-2 transition-colors hover:border-white/[0.2] hover:text-oat"
+              className={chip}
             >
               {pct > 0 ? `+${pct}%` : `${pct}%`}
             </button>
           ))}
         </div>
       </div>
-      <div className="relative mt-1.5">
+      <div className="relative mt-2">
         <input
           id={strikeId}
           className={field}
@@ -174,16 +172,16 @@ export function DepositPanel({ snapshot, account, wallet, onCreated }: Props) {
         <span className="num pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs text-oat-3">{pool.quote.symbol}</span>
       </div>
       <p id={`${strikeId}-help`} className={`mt-1.5 text-xs leading-5 ${strikeError ? 'text-danger' : 'text-oat-3'}`}>
-        {strikeError ?? `Spot is ${spot}. Snaps to nearest pool tick spacing.`}
+        {strikeError ?? `Spot is ${spot}. The strike snaps to the pool's tick spacing.`}
       </p>
 
       {/* Amount input + quick percentage pills */}
-      <div className="mt-4 flex items-center justify-between gap-2">
-        <label htmlFor={amountId} className="text-[0.6875rem] font-semibold uppercase tracking-wider text-oat-3">
-          Deposit Amount
+      <div className="mt-6 flex items-baseline justify-between gap-2">
+        <label htmlFor={amountId} className="label text-oat-3">
+          Amount
         </label>
         {held ? (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-3">
             {[
               { label: '25%', frac: 0.25 },
               { label: '50%', frac: 0.5 },
@@ -193,7 +191,7 @@ export function DepositPanel({ snapshot, account, wallet, onCreated }: Props) {
                 key={btn.label}
                 type="button"
                 onClick={() => applyFraction(btn.frac)}
-                className="num rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[0.6875rem] text-oat-2 transition-colors hover:border-white/[0.2] hover:text-oat"
+                className={chip}
               >
                 {btn.label}
               </button>
@@ -201,7 +199,7 @@ export function DepositPanel({ snapshot, account, wallet, onCreated }: Props) {
           </div>
         ) : null}
       </div>
-      <div className="relative mt-1.5">
+      <div className="relative mt-2">
         <input
           id={amountId}
           className={field}
@@ -221,17 +219,17 @@ export function DepositPanel({ snapshot, account, wallet, onCreated }: Props) {
         </p>
       ) : held ? (
         <p className="mt-1.5 text-xs leading-5 text-oat-3">
-          Wallet balance: <span className="num text-oat-2">{amount(held.balance, token.decimals, 4)} {token.symbol}</span>
+          In your wallet: <span className="num text-oat-2">{amount(held.balance, token.decimals, 4)} {token.symbol}</span>
         </p>
       ) : null}
 
       {range && strikeError === null ? (
-        <dl className="mt-4">
-          <Row label="Tick range">
-            <Amount value={`${price(low)} – ${price(high)}`} unit={pool.quote.symbol} />
+        <dl className="mt-5 border-b border-line">
+          <Row label="Range">
+            <Amount value={`${price(low)} to ${price(high)}`} unit={pool.quote.symbol} />
           </Row>
           <Row
-            label="Midpoint strike"
+            label="Strike, the midpoint"
             note={`${percent(Math.abs((range.strikePrice / pool.spotPrice - 1) * 100))} ${kind === 'CALL' ? 'above' : 'below'} spot`}
           >
             <Amount value={price(range.strikePrice)} unit={pool.quote.symbol} />
@@ -239,13 +237,19 @@ export function DepositPanel({ snapshot, account, wallet, onCreated }: Props) {
         </dl>
       ) : null}
 
-      {blocked ? (
-        <div className="mt-3">
+      {blocked && !wallet.connect ? (
+        <div className="mt-5">
           <Notice>{blocked}</Notice>
         </div>
       ) : null}
-      <Button type="submit" variant="primary" className="mt-4" disabled={!valid || !account || blocked !== null || busy}>
-        {busy ? 'Confirming deposit…' : raw !== null && amountError === null ? `Deposit ${formatUnits(raw, token.decimals)} ${token.symbol}` : 'Enter amount to deposit'}
+      <Button
+        type={wallet.connect ? 'button' : 'submit'}
+        variant="primary"
+        className="mt-5"
+        disabled={!wallet.connect && (!valid || !account || blocked !== null || busy)}
+        onClick={wallet.connect}
+      >
+        {wallet.connect ? 'Connect a wallet to deposit' : busy ? 'Confirming the deposit…' : raw !== null && amountError === null ? `Deposit ${formatUnits(raw, token.decimals)} ${token.symbol}` : 'Enter an amount to deposit'}
       </Button>
     </form>
   );

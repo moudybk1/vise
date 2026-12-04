@@ -11,16 +11,16 @@ Mode: Persuade. Visitor: a hackathon judge or tester deciding whether to open th
 
 ## Direction contract
 
-THESIS: The mark is the mechanism. One band leaves the circle the way one range leaves the pool; the page shows that happen instead of describing it. Refuses the dark-crypto hero with a glowing dashboard screenshot and a three-card feature grid.
+THESIS: The band is the light. The Iris band leaves the circle and lights the page, the way one range leaves the pool and becomes an option. Refuses the cream editorial manual it replaces and the crypto hero built on a dashboard screenshot.
 
-OWN-WORLD: The identity manual, as a page. Oat ground, Aubergine ink, Iris only in the symbol's band. Tinos display set tight, Roboto text, Cousine for labels and amounts. Square corners, 1px rules, ruled ledgers instead of cards. One full-bleed terminal-canvas band where chart colours (Slate, Amber, Emerald) are allowed.
+OWN-WORLD: Canvas #0A0B0D ground. Iris is light: the glowing band, the first line of every two-line heading, the rule above an active step. Oat is text and the one filled pill. Aubergine is the mark's dark halves. Tinos headings, Roboto text, Cousine labels and amounts. 1px #262A32 hairlines, corner-tick frames instead of filled cards, one Oat paper section for the terms.
 
-STORY: Out-of-range liquidity earns nothing; Vise locks it as collateral for one fixed-premium option; settlement is permissionless against the hook's own TWAP; agents find it through ENS and MCP. The visitor opens the terminal.
+STORY: A range out of range earns nothing; Vise sets it aside as collateral for one fixed-premium option; an LP writes it, a buyer holds it, a keeper closes it; agents find it by ENS name and MCP; every term is fixed before signing. The visitor opens the terminal.
 
-FIRST VIEWPORT: Left, "Options from idle liquidity." in display serif at up to 6rem with one sentence under it and the primary action "Open the terminal" as a solid Aubergine button. Right, the symbol at ~420px whose band slides out once ("In the pool" to "Reserved for an option"), with a two-state switch. A ruled mono line at the bottom carries live network state.
+FIRST VIEWPORT: Nav with page links left, the signature centred, "Open the terminal" pill right. Top centre, the mark at about 360px with its band slid out and glowing, a beam of Iris light falling onto a centred two-line h1 (line one Iris "Options from idle liquidity.", line two Oat), the primary pill under it, a two-state switch that slides the band back into the pool and turns the light off. The live network line sits on the bottom hairline.
 
-FORM: Editorial manual page, pinned by the brand kit. seed: none (pinned) — "for the brand guide and logo you can refer to @Vise-Brand-Kit/".
+FORM: Glow Finance's landing structure (light-source hero, heading left with numbered columns right, corner-tick trio, paper ledger section, light-wall close) in the Vise identity. seed: none (pinned) — "redesign seperti web ini https://www.lapa.ninja/post/glowfinance/ cuman tetap gunakan brand identity kita".
 
-Signature interaction: a four-stop lifecycle scrubber driving a tick histogram (out of range, option bought, expires out of the money, expires in the money). Motion grammar: things slide along the band's 15 degree axis or lift off the curve; 400 to 700ms exponential ease-out; nothing else animates.
+Signature interaction: the band switch in the hero, and four numbered lifecycle steps that drive a tick drawing (out of range, option bought, expires below strike, expires above strike). Motion grammar: the band slides on its 15 degree axis and the light follows; 400 to 700ms exponential ease-out; nothing else animates.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

@@ -4,21 +4,21 @@ export const cx = (...parts: (string | false | null | undefined)[]) => parts.fil
 
 const BUTTON = {
   primary:
-    'h-11 w-full rounded-xl bg-oat px-4 text-sm font-semibold text-[#181122] shadow-[0_0_24px_-6px_rgba(244,242,238,0.3)] hover:bg-white active:scale-[0.985] disabled:border disabled:border-white/[0.08] disabled:bg-white/[0.04] disabled:text-oat-2/75 disabled:shadow-none disabled:active:scale-100',
+    'h-12 w-full rounded-full bg-oat px-6 text-[0.9375rem] font-medium text-aubergine hover:bg-white active:translate-y-px disabled:bg-raised disabled:text-oat-3 disabled:active:translate-y-0',
   secondary:
-    'h-9 rounded-lg border border-white/[0.1] bg-white/[0.03] px-3 text-[0.8125rem] font-medium text-oat hover:border-white/[0.2] hover:bg-white/[0.07] active:scale-[0.985] disabled:border-white/[0.06] disabled:bg-transparent disabled:text-oat-3 disabled:active:scale-100',
-  quiet:
-    'text-[0.8125rem] font-medium text-oat-2 hover:text-oat transition-colors disabled:text-oat-3',
+    'h-9 rounded-full border border-line px-4 text-[0.8125rem] font-medium text-oat hover:border-oat-3 hover:bg-raised active:translate-y-px disabled:text-oat-3 disabled:hover:border-line disabled:hover:bg-transparent disabled:active:translate-y-0',
+  quiet: 'text-[0.8125rem] font-medium text-oat-2 hover:text-oat disabled:text-oat-3',
 };
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof BUTTON };
 
+/** Things you press are pills. `primary` is the one Oat fill on a screen. */
 export function Button({ variant = 'secondary', className, type = 'button', ...props }: ButtonProps) {
   return (
     <button
       type={type}
       className={cx(
-        'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] disabled:cursor-not-allowed',
+        'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap transition-colors duration-200 disabled:cursor-not-allowed',
         BUTTON[variant],
         className,
       )}
@@ -27,17 +27,19 @@ export function Button({ variant = 'secondary', className, type = 'button', ...p
   );
 }
 
+// Side is not a state, so Call and Put stay neutral; colour is kept for what the option is doing.
 const BADGE_TONES = {
-  neutral: 'border-white/[0.1] bg-white/[0.04] text-oat-2',
-  call: 'border-itm/30 bg-itm/12 text-itm',
-  put: 'border-clamped/30 bg-clamped/12 text-clamped',
-  itm: 'border-itm/40 bg-itm/15 text-itm',
-  clamped: 'border-clamped/40 bg-clamped/15 text-clamped',
-  danger: 'border-danger/40 bg-danger/12 text-danger',
-  oat: 'border-iris/40 bg-iris/15 text-[#d7c6ec]',
+  neutral: 'text-oat-3',
+  call: 'text-oat',
+  put: 'text-oat',
+  itm: 'text-itm',
+  clamped: 'text-clamped',
+  danger: 'text-danger',
+  oat: 'text-iris-2',
 };
+const DOTTED: (keyof typeof BADGE_TONES)[] = ['itm', 'clamped', 'danger'];
 
-/** Pill badge for option side, status, or ownership. */
+/** A mono label for side, status or ownership. Status tones carry a dot. */
 export function Badge({
   tone = 'neutral',
   className,
@@ -48,25 +50,20 @@ export function Badge({
   children: ReactNode;
 }) {
   return (
-    <span
-      className={cx(
-        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.6875rem] font-semibold tracking-wide whitespace-nowrap',
-        BADGE_TONES[tone],
-        className,
-      )}
-    >
+    <span className={cx('label inline-flex items-center gap-1.5 whitespace-nowrap', BADGE_TONES[tone], className)}>
+      {DOTTED.includes(tone) ? <span aria-hidden className="size-1.5 rounded-full bg-current" /> : null}
       {children}
     </span>
   );
 }
 
-/** Clean key-value row inside trade panels. */
+/** One ruled fact: term left, amount right. */
 export function Row({ label, children, note }: { label: ReactNode; children: ReactNode; note?: ReactNode }) {
   return (
-    <div className="border-t border-white/[0.06] py-2.5">
+    <div className="border-t border-line py-2.5">
       <div className="flex items-baseline justify-between gap-4">
         <dt className="text-[0.8125rem] text-oat-2">{label}</dt>
-        <dd className="num text-right text-[0.875rem] font-medium text-oat">{children}</dd>
+        <dd className="num text-right text-[0.875rem] text-oat">{children}</dd>
       </div>
       {note ? <p className="mt-0.5 text-right text-[0.75rem] text-oat-3">{note}</p> : null}
     </div>
@@ -74,27 +71,12 @@ export function Row({ label, children, note }: { label: ReactNode; children: Rea
 }
 
 type Choice<T> = { value: T; label: string; badge?: string | number | null; disabled?: boolean };
+type ChoiceProps<T> = { label: string; value: T; options: Choice<T>[]; onChange: (value: T) => void; className?: string };
 
-/** Tactile pill segmented control. */
-export function Segmented<T extends string | number>({
-  label,
-  value,
-  options,
-  onChange,
-  className,
-}: {
-  label: string;
-  value: T;
-  options: Choice<T>[];
-  onChange: (value: T) => void;
-  className?: string;
-}) {
+/** A pill track for picking one value of a setting. */
+export function Segmented<T extends string | number>({ label, value, options, onChange, className }: ChoiceProps<T>) {
   return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className={cx('flex gap-1 rounded-xl border border-white/[0.07] bg-canvas/80 p-1', className)}
-    >
+    <div role="radiogroup" aria-label={label} className={cx('flex gap-1 rounded-full border border-line p-1', className)}>
       {options.map((option) => {
         const checked = option.value === value;
         return (
@@ -106,21 +88,48 @@ export function Segmented<T extends string | number>({
             disabled={option.disabled}
             onClick={() => onChange(option.value)}
             className={cx(
-              'flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] font-medium transition-all duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] disabled:cursor-not-allowed disabled:opacity-40',
-              checked
-                ? 'bg-raised text-oat shadow-[0_1px_0_rgba(255,255,255,0.08)_inset,0_2px_8px_rgba(0,0,0,0.4)]'
-                : 'text-oat-3 hover:bg-white/[0.03] hover:text-oat-2',
+              'h-8 min-w-0 flex-1 truncate rounded-full px-2.5 text-[0.8125rem] font-medium transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40',
+              checked ? 'bg-raised text-oat' : 'text-oat-3 hover:text-oat',
             )}
           >
-            <span className="truncate">{option.label}</span>
-            {option.badge !== undefined && option.badge !== null ? (
-              <span className="num text-[0.6875rem] text-oat-3">{option.badge}</span>
-            ) : null}
+            {option.label}
           </button>
         );
       })}
     </div>
   );
+}
+
+/** Underlined tabs for switching what a region shows. The lit rule marks the open one. */
+export function Tabs<T extends string>({ label, value, options, onChange, className }: ChoiceProps<T>) {
+  return (
+    <div role="tablist" aria-label={label} className={cx('fade-x flex gap-x-6 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]', className)}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onChange(option.value)}
+            className={cx(
+              'flex h-11 shrink-0 items-center gap-2 border-b-2 text-[0.875rem] font-medium whitespace-nowrap transition-colors duration-200',
+              selected ? 'border-iris-2 text-oat' : 'border-transparent text-oat-3 hover:text-oat',
+            )}
+          >
+            {option.label}
+            {option.badge !== undefined && option.badge !== null ? <span className="num text-xs font-normal text-oat-3">{option.badge}</span> : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A small mono label above a control or a figure. */
+export function Label({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={cx('label block text-oat-3', className)}>{children}</span>;
 }
 
 export function Amount({ value, unit }: { value: string; unit: string }) {
@@ -132,33 +141,23 @@ export function Amount({ value, unit }: { value: string; unit: string }) {
 }
 
 export function Notice({ tone = 'info', children }: { tone?: 'info' | 'warn' | 'error'; children: ReactNode }) {
-  const color =
-    tone === 'error'
-      ? 'border-danger/30 bg-danger/10 text-danger'
-      : tone === 'warn'
-        ? 'border-clamped/30 bg-clamped/10 text-clamped'
-        : 'border-white/[0.08] bg-white/[0.03] text-oat-2';
+  const color = tone === 'error' ? 'border-danger/50 text-danger' : tone === 'warn' ? 'border-clamped/50 text-clamped' : 'border-line text-oat-2';
   return (
-    <p role={tone === 'error' ? 'alert' : undefined} className={cx('rounded-xl border px-3.5 py-2.5 text-[0.8125rem] leading-5', color)}>
+    <p role={tone === 'error' ? 'alert' : undefined} className={cx('border px-3.5 py-2.5 text-[0.8125rem] leading-5', color)}>
       {children}
     </p>
   );
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <span aria-hidden className={cx('block animate-pulse rounded-lg bg-white/[0.06]', className)} />;
+  return <span aria-hidden className={cx('block animate-pulse bg-raised', className)} />;
 }
 
 export function TxLink({ hash, explorerUrl, children }: { hash: string; explorerUrl: string | null; children?: ReactNode }) {
   const text = children ?? `${hash.slice(0, 10)}…`;
   if (!explorerUrl) return <span className="num text-oat-3">{text}</span>;
   return (
-    <a
-      className="num text-oat-2 underline decoration-white/20 hover:text-oat"
-      href={`${explorerUrl}/tx/${hash}`}
-      target="_blank"
-      rel="noreferrer"
-    >
+    <a className="num text-oat-2 underline decoration-oat-3 hover:text-oat" href={`${explorerUrl}/tx/${hash}`} target="_blank" rel="noreferrer">
       {text}
     </a>
   );
