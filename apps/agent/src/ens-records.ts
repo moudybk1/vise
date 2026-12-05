@@ -1,16 +1,15 @@
 import { readPool, resolverAbi } from '@vise-protocol/sdk';
-import { createWalletClient, http, namehash } from 'viem';
-import { normalize } from 'viem/ens';
+import { createWalletClient, http, toHex } from 'viem';
+import { normalize, packetToBytes } from 'viem/ens';
 import { addressOfKeyOrNull, connect, log, signer } from './common.ts';
 
 // Prints the ENS text records that make the pool discoverable and give the agent its policy.
 //
 //   npm run ens:records             print them
-//   npm run ens:records -- --write  set them, signing with ENS_OWNER_PRIVATE_KEY
+//   npm run ens:records -- --write  set the ones that differ, signing with ENS_OWNER_PRIVATE_KEY
 //
-// ponytail: --write calls setText on each name's current resolver and assumes it is a public
-// resolver the key may write to. That holds for names on the ENS v1 public resolver; it has not
-// been run against an ENSv2 registry. Setting the records in the ENS app is the safe path.
+// --write targets an ENSv2 PermissionedResolver (setText takes the DNS-encoded name), the
+// resolver that serves each name or its closest ancestor. The key needs ROLE_SET_TEXT on it.
 
 const write = process.argv.includes('--write');
 const ctx = await connect();
@@ -58,19 +57,23 @@ if (write) {
   const { account } = signer(ctx, 'ENS_OWNER_PRIVATE_KEY');
   const wallet = createWalletClient({ account, chain: client.chain, transport: http(config.ensRpcUrl ?? config.rpcUrls[0]) });
   log(`Writing as ${account.address} on chain ${client.chain?.id}`);
+  const ur = config.ensUniversalResolver ? { universalResolverAddress: config.ensUniversalResolver } : {};
   for (const [name, , records] of names) {
     if (!name) continue;
-    const resolver = await client.getEnsResolver({
-      name: normalize(name),
-      ...(config.ensUniversalResolver ? { universalResolverAddress: config.ensUniversalResolver } : {}),
-    });
+    const normalized = normalize(name);
+    const resolver = await client.getEnsResolver({ name: normalized, ...ur });
     for (const [key, value] of records) {
       if (value === null) continue;
+      const current = await client.getEnsText({ name: normalized, key, ...ur }).catch(() => null);
+      if (current === value) {
+        log(`${name} ${key} already set`);
+        continue;
+      }
       const hash = await wallet.writeContract({
         address: resolver,
         abi: resolverAbi,
         functionName: 'setText',
-        args: [namehash(normalize(name)), key, value],
+        args: [toHex(packetToBytes(normalized)), key, value],
         chain: client.chain,
       });
       await client.waitForTransactionReceipt({ hash });

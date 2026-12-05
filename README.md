@@ -6,6 +6,26 @@ An LP's range that sits out of range earns no swap fees. Deposited through the h
 
 > **Status:** a testnet demo with mock tokens. The contracts are unaudited. Do not use them with real funds.
 
+## Live on Sepolia
+
+- **Site:** <https://vise-omega.vercel.app>. The terminal is at [`/terminal`](https://vise-omega.vercel.app/terminal), MCP at `https://vise-omega.vercel.app/api/mcp`.
+- **ENS (ENSv2, Sepolia):** `eth-usdc.pools.vise.eth` carries the hook and pool, and `macro-01.agents.vise.eth` carries the agent's policy. The site reads the hook and pool from these names. Neither is set as an environment variable.
+- **Contracts:** hook [`0x0290…D040`](https://sepolia.etherscan.io/address/0x0290F5Acc71d66578072e54d089A39a0329FD040), pool id `0x847bc591…dfc77c`, mWETH [`0xC3fF…09D7`](https://sepolia.etherscan.io/address/0xC3fFEFFc6F813eDED1dF40d7E83632f150da09D7), mUSDC [`0x7347…6152`](https://sepolia.etherscan.io/address/0x7347C9A7c74Aed9c67d7084210cb2FE31E676152). The full list is in [`contracts/deployments/11155111.env`](contracts/deployments/11155111.env).
+
+The whole lifecycle, run on Sepolia on 2026-12-05:
+
+| Step | Transaction |
+| --- | --- |
+| LP deposits an out-of-range Call slot (one of four seeded) | [`0x5d1c…6f6a`](https://sepolia.etherscan.io/tx/0x5d1ce44a8d046005395a2e895b216e694299c93ba73c2d3921d6204256036f6a) |
+| `vise.eth` registered on ENSv2, then the records written | [`0x4dbb…7d8b`](https://sepolia.etherscan.io/tx/0x4dbb6fa89adf3da60599776f46330e1e496d65303e2bdd7b84df9962eb147d8b), [`0xb4ba…85d2`](https://sepolia.etherscan.io/tx/0xb4badd224abafd57a7e843b4e20f04dad4c63cf74671887fe6a3c397eb6e85d2) |
+| The agent discovers and quotes over MCP, then buys option 1 (a 120 s Call at 3,013.94) for 1 mUSDC | [`0x7850…fd02`](https://sepolia.etherscan.io/tx/0x785045fe7ef01f661966e53267add6a5ae3ed71262751fa3f86f6884f253fd02) |
+| A swap moves spot from 2,998.90 to 3,089.30 | [`0x280b…9441`](https://sepolia.etherscan.io/tx/0x280b34985d57fa0ac6db5812b2c79ab3d4ac3be9e8e0c0a5cfc77880d9499441) |
+| The keeper settles option 1 in the money. The payoff is swapped to mUSDC and the keeper takes its bounty | [`0x4c4a…9e60`](https://sepolia.etherscan.io/tx/0x4c4a1fb6085dbe7f8c904b6effd69ea4e0b6b872b2eb5f1530b54af9feaf9e60) |
+| The LP claims the 0.94 mUSDC premium, then the 1.95 mWETH of collateral the option released | [`0xa067…5534`](https://sepolia.etherscan.io/tx/0xa06732de58b2e8dec32ecaa090aed7d1f9d207cbe655c5630f3f178ff23f5534), [`0x2b52…6b61`](https://sepolia.etherscan.io/tx/0x2b528c6ff224bc4de3f63097a4c08c9b4a6b8f4319ca101eb8df16ac803e6b61) |
+| The agent, with the hook and pool read only from ENS, buys option 2 | [`0xffec…091c`](https://sepolia.etherscan.io/tx/0xffecdd54014458a5f5227c202253d6fd1227cd2222a9ad025f844898a512091c) |
+| Option 2 settles out of the money, and its range goes back on the curve | [`0x70ea…2798`](https://sepolia.etherscan.io/tx/0x70eac97023eba031b4ca9d3629777a65804023162a892034d214cd7e710a2798) |
+| The live site's *Run the hedging agent once* buys option 3 after the ENS cap and `accounts.owned` checks | [`0x5531…0087`](https://sepolia.etherscan.io/tx/0x5531c2102e81df01b238b34f867f22e6e4c7eaa6fd90910f90545e2cf1e50087) |
+
 ## What is in this repository
 
 | Path | What it is |
@@ -200,11 +220,13 @@ The pool and the agent are discoverable by name. With `ENS_POOL_NAME` set, the a
 npm run ens:records
 ```
 
-prints the exact values for your deployment. Set them in the ENS app. `-- --write` sets them with `ENS_OWNER_PRIVATE_KEY`, assuming each name uses a public resolver that key may write to; that path has not been run against a live name.
+prints the exact values for your deployment. `-- --write` sets the ones that differ and signs with `ENS_OWNER_PRIVATE_KEY`.
+
+On Sepolia the names live on ENSv2. `vise.eth` is registered through the ENSv2 `ETHRegistrar` with its own `PermissionedResolver` ([`0x82f2…3270`](https://sepolia.etherscan.io/address/0x82f24054e7109b200e42e9012735ed439c353270)). The two subnames have no registry of their own. Their records are stored by full name on that resolver, and the Universal Resolver serves them from it as the closest ancestor. ENSv2's `setText` takes the DNS-encoded name rather than the namehash, and the signing key needs `ROLE_SET_TEXT` on the resolver.
 
 ## Deploy the site
 
-The site is a standard Next.js app. On Vercel: import the repository, set **Root Directory** to `apps/web`, leave the build settings at their defaults, and add the variables from `.env` under Environment Variables. `PUBLIC_APP_URL` should be the deployed origin. `AGENT_PRIVATE_KEY` is a hot key on a server: testnet only.
+The site is a standard Next.js app. On Vercel: import the repository, set **Root Directory** to `apps/web`, leave the build settings at their defaults, and add the variables from `.env` under Environment Variables. `PUBLIC_APP_URL` should be the deployed origin. `AGENT_PRIVATE_KEY` is a hot key on a server: testnet only. To deploy from the CLI instead, run `vercel link`, set the root directory, then run `vercel deploy --prod` from the repository root. [`.vercelignore`](.vercelignore) keeps the local `.env`, and the deployer key in it, out of the upload.
 
 ```bash
 npm run build

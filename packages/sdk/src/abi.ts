@@ -17,5 +17,5 @@ export const swapRouterAbi = parseAbi([
   'function swap(PoolKey key, SwapParams params, TestSettings testSettings, bytes hookData) payable returns (int256 delta)',
 ]);
 
-/** ENS resolver write, for `npm run ens:records -- --write`. */
-export const resolverAbi = parseAbi(['function setText(bytes32 node, string key, string value)']);
+/** ENSv2 PermissionedResolver write, for `npm run ens:records -- --write`. `name` is DNS-encoded. */
+export const resolverAbi = parseAbi(['function setText(bytes name, string key, string value)']);

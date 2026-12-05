@@ -24,7 +24,9 @@ Notes from building a Uniswap v4 hook, a TypeScript SDK, an MCP server and a web
 ## ENS
 
 - Reading the pool's and the agent's configuration from text records is a few lines with viem (`getEnsText`), and it makes the deployment discoverable by name instead of by a pasted address.
-- The path is implemented and typechecked but **has not been exercised against a live name**: the local chain has no ENS, and registering names was outside this build. The write helper (`npm run ens:records -- --write`) assumes a public resolver and is unverified.
+- **Sepolia's ENSv1 controllers no longer register names.** `ETHRegistrarController` at `0xfb3c…f968` and `0xFED6…5B72` both still have code, but neither is a controller of the base registrar any more. A v1 tutorial fails without saying why. Registration now goes through ENSv2's `ETHRegistrar` and is paid in the testnet's MockUSDC. We found the live path only by reading recent `NameRegistered` logs and the deployments page.
+- **ENSv2 resolvers take the DNS-encoded name.** `PermissionedResolver.setText(bytes name, …)` replaces v1's `setText(bytes32 node, …)`, so code written against the v1 public resolver reverts. Reading needed no change: viem's `getEnsText` through the canonical Universal Resolver proxy resolves v2 names as they are.
+- **Subnames without a registry.** Records for `eth-usdc.pools.vise.eth` sit by full name on `vise.eth`'s resolver, and the Universal Resolver serves them from the closest ancestor. That saved deploying and wiring two registries per level for names that only carry records.
 - The specification cites several ENSIP numbers for agent records. We treated every record as a plain text record with the key the specification names, which is all a resolver needs.
 
 ## Model Context Protocol

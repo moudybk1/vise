@@ -1,0 +1,12 @@
+# Keys stay local: the site's variables live in Vercel's Environment Variables.
+.env
+.env.*
+!.env.example
+# Not needed to build apps/web.
+contracts/
+vise-protocol-docs/
+Vise-Brand-Kit/
+*.zip
+.claude/
+**/.impeccable/
+apps/web/.next/
