@@ -275,6 +275,11 @@ export type Quote = Awaited<ReturnType<typeof quoteOption>>;
 /** Throws the policy errors a purchase must not pass: the ENSIP-26 cap and ENSIP-28 wallet consent. */
 export function assertPolicy(quote: Quote, signer: Address | null) {
   const { ensCompliance: ens } = quote;
+  // Fail closed: a buyer that names itself is held to its records, so records that cannot be read
+  // stop the purchase instead of silently skipping the cap and consent checks.
+  if (ens.buyerEns && ens.ensError) {
+    throw new ViseError('ENS_UNAVAILABLE', 503, `${ens.buyerEns}'s policy records could not be read (${ens.ensError}). Try again shortly.`);
+  }
   if (ens.withinSpendingCap === false) {
     throw new ViseError(
       'EXCEEDS_ENSIP26_CAP',

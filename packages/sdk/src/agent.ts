@@ -1,10 +1,11 @@
-import { createWalletClient, erc20Abi, formatUnits, http, parseEventLogs, type Address, type Hex } from 'viem';
+import { createWalletClient, erc20Abi, formatUnits, http, maxUint256, parseEventLogs, parseUnits, type Address, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { viseHookAbi } from './abi.ts';
+import { mintAbi, viseHookAbi } from './abi.ts';
 import { ViseError, chainFor, toViseError, type Ctx } from './chain.ts';
+import { sidesWithoutSlot } from './demo.ts';
 import { assertPolicy, discoverHedges, quoteOption } from './hedge.ts';
-import type { OptionKind } from './math.ts';
-import { readOptions, readPool } from './reads.ts';
+import { slotRangeForStrike, type OptionKind } from './math.ts';
+import { frameOf, quoteValueOfBase, readOptions, readPool, readSlots } from './reads.ts';
 
 // The signing side: the autonomous hedger and the settlement keeper. Both take a private key and
 // are only ever imported by server-side code.
@@ -143,11 +144,16 @@ export async function executeHedge(ctx: Ctx, privateKey: Hex, input: HedgeInput)
 
 export type SettleResult = { optionId: number; txHash: Hex; status: 'SETTLED_ITM' | 'SETTLED_OTM' | null };
 
-/** Settles every expired option. Permissionless: the signer earns each option's keeper bounty. */
-export async function settleExpired(ctx: Ctx, privateKey: Hex): Promise<SettleResult[]> {
+/**
+ * Settles every option at least `graceSeconds` past expiry. Permissionless: the signer earns each
+ * option's keeper bounty.
+ */
+export async function settleExpired(ctx: Ctx, privateKey: Hex, graceSeconds = 0): Promise<SettleResult[]> {
   const { account, wallet } = walletFor(ctx, privateKey);
   const pool = await readPool(ctx);
-  const due = (await readOptions(ctx.client, pool)).filter((option) => option.live?.expired);
+  const due = (await readOptions(ctx.client, pool)).filter(
+    (option) => option.live?.expired && pool.blockTime >= option.expiry + graceSeconds,
+  );
   const settled: SettleResult[] = [];
   for (const option of due) {
     try {
@@ -173,4 +179,51 @@ export async function settleExpired(ctx: Ctx, privateKey: Hex): Promise<SettleRe
     }
   }
   return settled;
+}
+
+export type TopUpResult = { kind: OptionKind; slotId: number | null; txHash: Hex };
+
+/**
+ * Testnet upkeep: on each side with no open slot within the agent's reach, deposits one 1% out
+ * of the money from the signer's own wallet, minting the mock tokens it needs. Shocks move spot
+ * and in-the-money settlements close slots; this keeps the demo buyable. Same size as the seed
+ * script's slots: 2 of the base token, or its value in quote.
+ */
+export async function topUpSlots(ctx: Ctx, privateKey: Hex): Promise<TopUpResult[]> {
+  const { account, wallet } = walletFor(ctx, privateKey);
+  const pool = await readPool(ctx);
+  const slots = await readSlots(ctx.client, pool, await readOptions(ctx.client, pool));
+  const created: TopUpResult[] = [];
+  for (const kind of sidesWithoutSlot(slots)) {
+    const range = slotRangeForStrike(pool.spotPrice * (kind === 'CALL' ? 1.01 : 0.99), pool.spotTick, pool.key.tickSpacing, frameOf(pool));
+    if (range.kind !== kind) continue;
+    const token = kind === 'CALL' ? pool.base : pool.quote;
+    const base = parseUnits('2', pool.base.decimals);
+    const amount = kind === 'CALL' ? base : quoteValueOfBase(base, BigInt(pool.sqrtPriceX96), pool.quoteIsCurrency1);
+
+    const mined = async (hash: Hex) => void (await ctx.client.waitForTransactionReceipt({ hash }));
+    const [balance, allowance] = await Promise.all([
+      ctx.client.readContract({ address: token.address, abi: erc20Abi, functionName: 'balanceOf', args: [account.address] }),
+      ctx.client.readContract({ address: token.address, abi: erc20Abi, functionName: 'allowance', args: [account.address, pool.hook] }),
+    ]);
+    if (balance < amount) {
+      await mined(await wallet.writeContract({ address: token.address, abi: mintAbi, functionName: 'mint', args: [account.address, amount - balance] }));
+    }
+    if (allowance < amount) {
+      await mined(await wallet.writeContract({ address: token.address, abi: erc20Abi, functionName: 'approve', args: [pool.hook, maxUint256] }));
+    }
+
+    const { request } = await ctx.client.simulateContract({
+      account,
+      address: pool.hook,
+      abi: viseHookAbi,
+      functionName: 'depositOORLiquidity',
+      args: [pool.key, range.tickLower, range.tickUpper, amount],
+    });
+    const txHash = await wallet.writeContract(request);
+    const receipt = await ctx.client.waitForTransactionReceipt({ hash: txHash });
+    const event = parseEventLogs({ abi: viseHookAbi, logs: receipt.logs, eventName: 'SlotCreated' })[0];
+    created.push({ kind, slotId: event ? Number(event.args.slotId) : null, txHash });
+  }
+  return created;
 }

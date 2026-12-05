@@ -10,8 +10,11 @@ import {
   readOptions,
   readPool,
   readSlots,
+  settleExpired,
+  sidesWithoutSlot,
   syncActivity,
   toViseError,
+  topUpSlots,
   AGENT_RECORD_KEYS,
   POOL_RECORD_KEYS,
   type Activity,
@@ -24,6 +27,7 @@ import {
   type Pool,
   type Slot,
 } from '@vise-protocol/sdk';
+import { after } from 'next/server';
 import { isHex, size, type Address, type Hex } from 'viem';
 
 // Server-only data layer: one cached chain snapshot shared by every API route ("Lean Mode" in
@@ -55,6 +59,8 @@ type Store = {
   cursor?: ActivityCursor;
   cursorKey?: string;
   lastAgentRun?: number;
+  upkeepAt?: number;
+  upkeepRunning?: boolean;
 };
 // Survives hot reloads and is shared across route bundles.
 const store = ((globalThis as { __vise?: Store }).__vise ??= {});
@@ -85,9 +91,13 @@ export function getCtx(): Promise<Ctx> {
   return cached('ctx', 30_000, () => createContext(setup.config));
 }
 
-export function agentKey(): Hex | null {
-  const key = process.env.AGENT_PRIVATE_KEY?.trim();
+function keyFrom(name: string): Hex | null {
+  const key = process.env[name]?.trim();
   return key && isHex(key) && size(key) === 32 ? key : null;
+}
+
+export function agentKey(): Hex | null {
+  return keyFrom('AGENT_PRIVATE_KEY');
 }
 
 /**
@@ -183,6 +193,40 @@ export function claimAgentRun() {
 
 export function invalidateSnapshot() {
   delete store.snapshot;
+}
+
+/** Seconds past expiry before the server settles: the first minute's keeper bounty is left to visitors. */
+const SETTLE_GRACE_SECONDS = 60;
+
+/**
+ * Testnet upkeep, scheduled after a snapshot is served, so the demo looks after itself while anyone
+ * has the terminal open: settle options a minute past expiry, and keep a Call and a Put slot within
+ * the agent's reach. Signs with KEEPER_PRIVATE_KEY (else AGENT_PRIVATE_KEY). One run at a time per
+ * instance, at most every 20 seconds.
+ * ponytail: rides on visitors' polling instead of a cron, so an unwatched pool waits for the next
+ * visit; two warm instances can overlap a run (a nonce error, retried on the next poll).
+ */
+export function scheduleUpkeep(snapshot: Snapshot) {
+  const key = keyFrom('KEEPER_PRIVATE_KEY') ?? agentKey();
+  if (!key || !snapshot.demo || store.upkeepRunning) return;
+  const { pool, options, slots } = snapshot;
+  const due = options.some((option) => option.status === 'ACTIVE' && pool.blockTime >= option.expiry + SETTLE_GRACE_SECONDS);
+  if (!due && sidesWithoutSlot(slots).length === 0) return;
+  if (store.upkeepAt && Date.now() - store.upkeepAt < 20_000) return;
+  store.upkeepAt = Date.now();
+  store.upkeepRunning = true;
+  after(async () => {
+    try {
+      const ctx = await getCtx();
+      await settleExpired(ctx, key, SETTLE_GRACE_SECONDS);
+      await topUpSlots(ctx, key);
+    } catch (error) {
+      console.error(`upkeep: ${toViseError(error).message}`);
+    } finally {
+      store.upkeepRunning = false;
+      invalidateSnapshot();
+    }
+  });
 }
 
 type Handler = (request: Request, params: Record<string, string>) => Promise<unknown>;

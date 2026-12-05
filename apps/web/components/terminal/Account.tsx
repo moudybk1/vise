@@ -1,12 +1,12 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { buildMintTx, viseHookAbi, type AccountState, type HedgeResult, type OptionKind, type Shock, type Token } from '@vise-protocol/sdk';
 import { useState } from 'react';
 import { encodeFunctionData, parseUnits } from 'viem';
 import { amount, shortAddress, tenor } from '@/lib/format';
 import type { Snapshot } from '@/lib/server';
-import { post, useTx, type ApiError } from './hooks';
+import { AGENT_RUN, post, refreshChain, useTx, type ApiError } from './hooks';
 import type { Wallet } from './QuotePanel';
 import { Amount, Button, Notice, TxLink } from './ui';
 
@@ -92,11 +92,22 @@ export function DemoControls({ snapshot, wallet }: Props) {
   const { run, busy } = useTx();
   const queryClient = useQueryClient();
   const [shockError, setShockError] = useState<string | null>(null);
-  const [agent, setAgent] = useState<{ pending: OptionKind | null; result: HedgeResult | null; error: string | null }>({
-    pending: null,
-    result: null,
-    error: null,
+  // A mutation, so the quote panel can see a run in flight and hold off quoting the slot it buys.
+  const agentRun = useMutation<HedgeResult, ApiError, OptionKind>({
+    mutationKey: AGENT_RUN,
+    mutationFn: async (direction) => {
+      try {
+        return await post<HedgeResult>('/api/v1/demo/agent-hedge', { direction, durationSeconds: pool.minDuration });
+      } finally {
+        await refreshChain(queryClient);
+      }
+    },
   });
+  const agent = {
+    pending: agentRun.isPending ? (agentRun.variables ?? null) : null,
+    result: agentRun.data ?? null,
+    error: agentRun.error?.message ?? null,
+  };
   const blocked = wallet.problem !== null || busy;
 
   const mint = () => {
@@ -118,17 +129,7 @@ export function DemoControls({ snapshot, wallet }: Props) {
     }
   };
 
-  const hedge = async (direction: OptionKind) => {
-    setAgent({ pending: direction, result: null, error: null });
-    try {
-      const result = await post<HedgeResult>('/api/v1/demo/agent-hedge', { direction, durationSeconds: pool.minDuration });
-      setAgent({ pending: null, result, error: null });
-    } catch (error) {
-      setAgent({ pending: null, result: null, error: (error as ApiError).message });
-    } finally {
-      await queryClient.invalidateQueries();
-    }
-  };
+  const hedge = (direction: OptionKind) => agentRun.mutate(direction);
 
   return (
     <div className="divide-y divide-line">

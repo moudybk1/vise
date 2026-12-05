@@ -3,7 +3,8 @@ import { mintAbi, swapRouterAbi } from './abi.ts';
 import { ViseError } from './chain.ts';
 import { priceToTick, sqrtPriceX96AtTick, swapInputForMove } from './math.ts';
 import { frameOf } from './reads.ts';
-import type { AccountState, HistogramBin, Pool, Token, UnsignedTx } from './types.ts';
+import type { OptionKind } from './math.ts';
+import type { AccountState, HistogramBin, Pool, Slot, Token, UnsignedTx } from './types.ts';
 
 // Testnet demo helpers. They build unsigned transactions against the mock tokens' open faucet and
 // v4-core's PoolSwapTest router; the connected wallet signs them.
@@ -17,6 +18,16 @@ export function buildMintTx(token: Token, to: Address, amount: bigint): DemoTx {
     data: encodeFunctionData({ abi: mintAbi, functionName: 'mint', args: [to, amount] }),
     value: '0',
   };
+}
+
+/** Sides with no open slot within `maxOtmPercent` of spot: where the agent's discovery comes back empty. */
+export function sidesWithoutSlot(slots: Slot[], maxOtmPercent = 5): OptionKind[] {
+  return (['CALL', 'PUT'] as const).filter(
+    (kind) =>
+      !slots.some(
+        (slot) => slot.status === 'AVAILABLE' && slot.optionType === kind && slot.otmPercent !== null && slot.otmPercent <= maxOtmPercent,
+      ),
+  );
 }
 
 export type Shock = {

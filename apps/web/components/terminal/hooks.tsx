@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { describeRevert, revertAbi, viseHookAbi, type AccountState } from '@vise-protocol/sdk';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
@@ -44,6 +44,16 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const post = <T,>(path: string, data: unknown) =>
   api<T>(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+
+/**
+ * Re-reads the chain after something changed it. Quotes are left alone: the quote panel asks again
+ * once its slot is known to be still open, so it never quotes a slot the change just locked.
+ */
+/** The server agent's run, as a mutation key: while it is in flight the quote panel stops polling. */
+export const AGENT_RUN = ['agent-hedge'];
+
+export const refreshChain = (queryClient: QueryClient) =>
+  queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'quote' });
 
 // The newest block one of this tab's transactions was mined in. Snapshots are requested "after"
 // it, so the server's 3 second cache never answers with the state from before the transaction.
@@ -136,6 +146,7 @@ export function TxProvider({ children }: { children: React.ReactNode }) {
     async (steps: TxStep[]) => {
       if (!address || !publicClient || steps.length === 0) return null;
       let label = steps[0]!.label;
+      let outcome: TxState = { phase: 'idle' };
       try {
         let receipt: TransactionReceipt | null = null;
         for (const [index, step] of steps.entries()) {
@@ -151,13 +162,15 @@ export function TxProvider({ children }: { children: React.ReactNode }) {
           if (receipt.blockNumber > minBlock) minBlock = receipt.blockNumber;
           if (receipt.status !== 'success') throw new Error('The transaction was mined but reverted.');
         }
-        setState({ phase: 'done', label, hash: receipt!.transactionHash });
+        outcome = { phase: 'done', label, hash: receipt!.transactionHash };
         return receipt;
       } catch (error) {
-        setState({ phase: 'error', label, message: explain(error) });
+        outcome = { phase: 'error', label, message: explain(error) };
         return null;
       } finally {
-        await queryClient.invalidateQueries();
+        // Still busy while the chain is re-read, so nothing waiting on `busy` acts on the old state.
+        await refreshChain(queryClient);
+        setState(outcome);
       }
     },
     [address, publicClient, send, queryClient],

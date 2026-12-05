@@ -43,7 +43,10 @@ export function Histogram({ pool, bins, slots, selectedSlotId, onSelect }: Props
       const vise = Number(bin.vise);
       return { bin, slot, amm: Number(bin.active) - vise, vise, clamped: Number(bin.clamped) };
     });
-    const max = Math.max(0, ...columns.map((column) => column.amm + column.vise + column.clamped));
+    // Pool liquidity is context, so it never fills more than half the height: alone in view, a full
+    // height band reads as an empty box.
+    const ammMax = Math.max(0, ...columns.map((column) => column.amm));
+    const max = Math.max(ammMax * 2, ...columns.map((column) => column.amm + column.vise + column.clamped));
     const spotIndex = bins.findIndex((bin) => bin.current);
     const spotBin = bins[spotIndex];
     const within = spotBin ? (pool.spotPrice - spotBin.priceLow) / (spotBin.priceHigh - spotBin.priceLow) : 0;

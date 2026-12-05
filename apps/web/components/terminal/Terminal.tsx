@@ -101,7 +101,9 @@ function Workspace({
   };
   const tableProps = { snapshot, selectedId: slot?.id ?? null, onSelect: select, address: wallet.address, now };
 
-  // Where the visitor is in the lifecycle. The first step that is not done is the lit one.
+  // Where the visitor is in the lifecycle. The first step that is not done is the lit one. Steps
+  // three and four count this wallet's own options, not everyone's.
+  const mine = options.filter((option) => option.buyer.toLowerCase() === wallet.address?.toLowerCase());
   const steps: Step[] = [
     {
       title: 'Connect a wallet',
@@ -122,7 +124,7 @@ function Workspace({
     {
       title: 'Buy an option',
       hint: 'Pick a strike on the chart or in the table, then pay one fixed premium.',
-      done: options.length > 0,
+      done: mine.length > 0,
       open: () => setMode('quote'),
     },
     {
@@ -130,7 +132,7 @@ function Workspace({
       hint: snapshot.demo
         ? 'Shock the spot price from the Testnet tab. After expiry, settling pays the 2% keeper bounty.'
         : 'After expiry anyone can settle. Settling pays the 2% keeper bounty.',
-      done: options.some((option) => option.status === 'SETTLED_ITM' || option.status === 'SETTLED_OTM'),
+      done: mine.some((option) => option.status === 'SETTLED_ITM' || option.status === 'SETTLED_OTM'),
       open: snapshot.demo ? () => setMode('testnet') : () => setTab('options'),
     },
   ];

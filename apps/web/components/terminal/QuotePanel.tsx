@@ -1,12 +1,12 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useIsMutating, useQuery } from '@tanstack/react-query';
 import { viseHookAbi, type AccountState, type Option, type Quote, type Slot } from '@vise-protocol/sdk';
 import { useId, useMemo, useState } from 'react';
 import { encodeFunctionData, erc20Abi, formatUnits, zeroHash } from 'viem';
 import { amount, countdown, percent, precise, price, rounded, shortAddress, tenor } from '@/lib/format';
 import type { Snapshot } from '@/lib/server';
-import { post, useTx, type ApiError, type TxStep } from './hooks';
+import { AGENT_RUN, post, useTx, type ApiError, type TxStep } from './hooks';
 import { Amount, Badge, Button, Label, Notice, Row, Segmented, Skeleton, cx } from './ui';
 
 export type Wallet = {
@@ -108,6 +108,8 @@ function BuyOption({ snapshot, slot, account, wallet, duration, onDuration, onOp
   }, [isCall, slot.otmPercent]);
   const [movePct, setMovePct] = useState<number>(defaultMove);
 
+  // Paused while a transaction or the server agent may be locking this slot (see refreshChain).
+  const agentRunning = useIsMutating({ mutationKey: AGENT_RUN }) > 0;
   const quote = useQuery<Quote, ApiError>({
     queryKey: ['quote', slot.id, duration, wallet.address ?? null],
     queryFn: () =>
@@ -116,7 +118,7 @@ function BuyOption({ snapshot, slot, account, wallet, duration, onDuration, onOp
         durationSeconds: duration,
         ...(wallet.address ? { buyerAddress: wallet.address } : {}),
       }),
-    enabled: !busy,
+    enabled: !busy && !agentRunning,
     refetchInterval: 5_000,
     retry: false,
   });

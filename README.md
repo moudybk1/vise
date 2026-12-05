@@ -10,7 +10,7 @@ An LP's range that sits out of range earns no swap fees. Deposited through the h
 
 - **Site:** <https://vise-omega.vercel.app>. The terminal is at [`/terminal`](https://vise-omega.vercel.app/terminal), MCP at `https://vise-omega.vercel.app/api/mcp`.
 - **ENS (ENSv2, Sepolia):** `eth-usdc.pools.vise.eth` carries the hook and pool, and `macro-01.agents.vise.eth` carries the agent's policy. The site reads the hook and pool from these names. Neither is set as an environment variable.
-- **Contracts:** hook [`0x0290…D040`](https://sepolia.etherscan.io/address/0x0290F5Acc71d66578072e54d089A39a0329FD040), pool id `0x847bc591…dfc77c`, mWETH [`0xC3fF…09D7`](https://sepolia.etherscan.io/address/0xC3fFEFFc6F813eDED1dF40d7E83632f150da09D7), mUSDC [`0x7347…6152`](https://sepolia.etherscan.io/address/0x7347C9A7c74Aed9c67d7084210cb2FE31E676152). The full list is in [`contracts/deployments/11155111.env`](contracts/deployments/11155111.env).
+- **Contracts** (source verified on [Sourcify](https://repo.sourcify.dev/11155111/0x0290F5Acc71d66578072e54d089A39a0329FD040) and [Blockscout](https://eth-sepolia.blockscout.com/address/0x0290F5Acc71d66578072e54d089A39a0329FD040?tab=contract)): hook [`0x0290…D040`](https://sepolia.etherscan.io/address/0x0290F5Acc71d66578072e54d089A39a0329FD040), pool id `0x847bc591…dfc77c`, mWETH [`0xC3fF…09D7`](https://sepolia.etherscan.io/address/0xC3fFEFFc6F813eDED1dF40d7E83632f150da09D7), mUSDC [`0x7347…6152`](https://sepolia.etherscan.io/address/0x7347C9A7c74Aed9c67d7084210cb2FE31E676152). The full list is in [`contracts/deployments/11155111.env`](contracts/deployments/11155111.env).
 
 The whole lifecycle, run on Sepolia on 2026-12-05:
 
@@ -25,6 +25,8 @@ The whole lifecycle, run on Sepolia on 2026-12-05:
 | The agent, with the hook and pool read only from ENS, buys option 2 | [`0xffec…091c`](https://sepolia.etherscan.io/tx/0xffecdd54014458a5f5227c202253d6fd1227cd2222a9ad025f844898a512091c) |
 | Option 2 settles out of the money, and its range goes back on the curve | [`0x70ea…2798`](https://sepolia.etherscan.io/tx/0x70eac97023eba031b4ca9d3629777a65804023162a892034d214cd7e710a2798) |
 | The live site's *Run the hedging agent once* buys option 3 after the ENS cap and `accounts.owned` checks | [`0x5531…0087`](https://sepolia.etherscan.io/tx/0x5531c2102e81df01b238b34f867f22e6e4c7eaa6fd90910f90545e2cf1e50087) |
+| A +5% shock leaves no Call within reach; the site's upkeep deposits slot 5 from its keeper wallet | [`0xc7ff…38d0`](https://sepolia.etherscan.io/tx/0xc7ff874ba8c626cc30180cc4f6a9a23f362dab4e01686083685661ca7cea38d0), [`0xb681…df97`](https://sepolia.etherscan.io/tx/0xb681bdeb4381907bebd872784a04f678f22fbec3b592bf6b1d7737da14a6df97) |
+| The agent buys option 4 on that slot, and the upkeep settles it a minute after expiry | [`0xcd52…fe21`](https://sepolia.etherscan.io/tx/0xcd521bad045fb48c0312f100026bb2d05b101b628df4e1ea7394833eecdffe21) |
 
 ## What is in this repository
 
@@ -37,6 +39,7 @@ The whole lifecycle, run on Sepolia on 2026-12-05:
 | [`apps/agent/`](apps/agent) | The hedging agent, the settlement keeper and the ENS record script |
 | [`vise-protocol-docs/`](vise-protocol-docs) | The protocol specification this was built from |
 | [`Vise-Brand-Kit/`](Vise-Brand-Kit) | Logo, palette and type. [`DESIGN.md`](DESIGN.md) records how the site applies them |
+| [`DEMO.md`](DEMO.md) | The demo video script and the submission notes |
 
 There is no database and no indexer. Every number on the site is read from the chain when you ask for it.
 
@@ -201,6 +204,8 @@ npm run keeper
 
 The keeper checks every six seconds and settles any expired option, collecting the bounty. `--once` makes a single pass.
 
+The site keeps a testnet demo running without either process. Each time a terminal polls, the server checks two things, at most every 20 seconds, and works after the response has been sent. Options more than a minute past expiry are settled, which leaves the first minute's bounty to visitors. If either side has no open slot within 5% of spot, the server deposits a fresh one 1% out of the money and mints the mock tokens it needs. Without that, shocks and in-the-money settlements would leave nothing for the agent to buy. This upkeep signs with `KEEPER_PRIVATE_KEY`, or with `AGENT_PRIVATE_KEY` when no keeper key is set. It runs only while someone has the terminal open.
+
 ## ENS records
 
 The pool and the agent are discoverable by name. With `ENS_POOL_NAME` set, the apps read the hook and pool from the name's text records and the two address variables become unnecessary.
@@ -294,7 +299,7 @@ Unaudited. What the design does, and where it stops:
 - **Exits cannot be blocked.** Pausing covers deposits and purchases only. If a token transfer to a recipient fails, the amount is credited as a claim rather than reverting the settlement. If the settlement swap fails, the payoff is paid in the base token.
 - **Oracle.** One observation per block that contains a swap, 32 observations deep. A swap and a settlement in the same block give the swapped price zero weight. Each step's tick move is capped for the volatility estimate. A 30 second window on a thin testnet pool is easy to move: on a real deployment the window, the liquidity and the buffer depth would all need to be larger.
 - **Premium floor and volatility floor** stop options from being priced at zero when the pool has seen no trades.
-- **`buyerEnsNode` is recorded, not verified.** Spending caps are enforced by the agent and the quote service, offchain. `maxPremium` is the onchain guard.
+- **`buyerEnsNode` is recorded, not verified.** Spending caps are enforced by the agent and the quote service, offchain, and fail closed: when a named buyer's records cannot be read, the purchase is refused. `maxPremium` is the onchain guard.
 - **Reentrancy.** External entry points use a transient reentrancy guard, and `unlockCallback` only accepts a call the hook itself opened.
 - **Tokens.** Standard ERC-20 only. Fee-on-transfer and rebasing tokens are not supported.
 - **Static analysis.** `forge lint` reports 51 warnings in `src/`, reviewed by hand and left in place:
